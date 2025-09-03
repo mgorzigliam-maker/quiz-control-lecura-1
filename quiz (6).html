@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Práctica de Control</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f2f2f2;
+            color: #333;
+        }
+        .container {
+            max-width: 800px;
+            margin: 30px auto;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        .question {
+            margin-bottom: 15px;
+        }
+        .options {
+            margin-bottom: 15px;
+        }
+        .options button, .options input[type=radio] {
+            margin-right: 8px;
+        }
+        .btn {
+            padding: 10px 20px;
+            margin-right: 10px;
+            border: none;
+            border-radius: 4px;
+            background-color: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+        .btn.skip {
+            background-color: #f44336;
+        }
+        .btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .results {
+            margin-top: 20px;
+        }
+        .results h2 {
+            margin-bottom: 10px;
+        }
+        .wrong-list {
+            margin-top: 15px;
+            border-top: 1px solid #ddd;
+            padding-top: 10px;
+        }
+        .wrong-list p {
+            margin-bottom: 8px;
+        }
+        /* Navigation bar for questions */
+        .question-nav {
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .question-nav button {
+            flex: 0 0 auto;
+            width: 32px;
+            height: 32px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .question-nav button.current {
+            border-color: #2196F3;
+            background-color: #E3F2FD;
+        }
+        .question-nav button.answered {
+            background-color: #C8E6C9;
+            border-color: #66BB6A;
+        }
+        .question-nav button.removed {
+            background-color: #F8D7DA;
+            border-color: #E57373;
+        }
+
+        /* Colores para respuestas correctas e incorrectas en el resumen */
+        .correct-answer {
+            color: #2E7D32;
+        }
+        .incorrect-answer {
+            color: #C62828;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Simulador de Control</h1>
+    <!-- Navigation bar for quick access to any question -->
+    <div id="questionNav" class="question-nav" style="display:none;"></div>
+    <div id="quiz"></div>
+    <div id="navigation" style="display:none;">
+        <button id="nextBtn" class="btn">Siguiente</button>
+        <button id="skipBtn" class="btn skip">Eliminar pregunta</button>
+    </div>
+    <div id="results" class="results" style="display:none;"></div>
+    <button id="retryBtn" class="btn" style="display:none;">Volver a hacer quiz</button>
+</div>
+
+<script>
+// Base de preguntas de verdadero/falso
+const tfQuestions = [
+    // Documento 1: Conceptos económicos básicos
+    { id: 'tf1', question: 'La ley de la demanda establece que, a medida que disminuye el precio de un bien, la cantidad demandada aumenta.', answer: true },
+    { id: 'tf2', question: 'Según la ley de la oferta, si el precio sube, los productores tienden a ofrecer menos unidades de un bien.', answer: false },
+    { id: 'tf3', question: 'El costo de oportunidad se refiere al valor de la mejor alternativa sacrificada al tomar una decisión.', answer: true },
+    { id: 'tf4', question: 'Un monopolio existe cuando hay muchos vendedores compitiendo en el mercado.', answer: false },
+    { id: 'tf5', question: 'El PIB mide el valor total de los bienes y servicios finales producidos en una economía en un período determinado.', answer: true },
+    { id: 'tf6', question: 'La inflación significa una disminución generalizada y sostenida de los precios.', answer: false },
+    { id: 'tf7', question: 'La elasticidad precio de la demanda mide cuán sensible es la cantidad demandada ante cambios en el precio.', answer: true },
+    { id: 'tf8', question: 'Un mercado perfectamente competitivo se caracteriza por barreras significativas de entrada y salida.', answer: false },
+    { id: 'tf9', question: 'El efecto sustitución ocurre cuando los consumidores sustituyen bienes caros por bienes más baratos tras cambios de precios.', answer: true },
+    { id: 'tf10', question: 'La política fiscal se refiere al uso de la tasa de interés por parte del banco central para influir en la economía.', answer: false },
+    { id: 'tf11', question: 'La política monetaria la ejecuta generalmente el banco central de un país.', answer: true },
+    { id: 'tf12', question: 'La ventaja comparativa implica producir aquello en lo que se es relativamente más eficiente.', answer: true },
+    { id: 'tf13', question: 'Un arancel es un impuesto a la importación de bienes o servicios.', answer: true },
+    { id: 'tf14', question: 'El equilibrio de mercado se alcanza cuando la cantidad ofrecida es mayor que la cantidad demandada.', answer: false },
+    { id: 'tf15', question: 'Los impuestos indirectos gravan a los ingresos personales de los individuos.', answer: false },
+    { id: 'tf16', question: 'Los bienes públicos son excluibles y rivales en el consumo.', answer: false },
+    { id: 'tf17', question: 'La inflación inesperada redistribuye riqueza entre deudores y acreedores.', answer: true },
+    { id: 'tf18', question: 'El tipo de cambio real compara el precio relativo de bienes domésticos y extranjeros.', answer: true },
+    { id: 'tf19', question: 'Un déficit comercial ocurre cuando las exportaciones superan a las importaciones.', answer: false },
+    { id: 'tf20', question: 'El PIB per cápita es un indicador del nivel de vida promedio de un país.', answer: true },
+
+    // Documento 2: Obstáculos institucionales al crecimiento en América Latina
+    { id: 'tf21', question: 'Los derechos de propiedad seguros fomentan la inversión y el crecimiento económico.', answer: true },
+    { id: 'tf22', question: 'La corrupción favorece la competencia y la eficiencia en los mercados.', answer: false },
+    { id: 'tf23', question: 'El estado de derecho débil reduce el atractivo para la inversión extranjera.', answer: true },
+    { id: 'tf24', question: 'Las instituciones judiciales independientes son irrelevantes para el desarrollo económico.', answer: false },
+    { id: 'tf25', question: 'El capital humano no guarda relación con la productividad de un país.', answer: false },
+    { id: 'tf26', question: 'La estabilidad política es un factor que afecta la confianza de los inversionistas.', answer: true },
+    { id: 'tf27', question: 'El clientelismo y el favoritismo suelen debilitar la competencia.', answer: true },
+    { id: 'tf28', question: 'Un sistema legal predecible ayuda a reducir el riesgo y los costos de transacción.', answer: true },
+    { id: 'tf29', question: 'Los autores sostienen que la inversión privada no depende de las instituciones.', answer: false },
+    { id: 'tf30', question: 'La falta de transparencia gubernamental genera incertidumbre y reduce la inversión.', answer: true },
+    { id: 'tf31', question: 'Borner, Brunetti y Weder argumentan que la apertura comercial puede compensar por completo instituciones débiles.', answer: false },
+    { id: 'tf32', question: 'El capital social se refiere a las redes de confianza y cooperación en una sociedad.', answer: true },
+    { id: 'tf33', question: 'La informalidad económica está asociada a sistemas regulatorios complicados.', answer: true },
+    { id: 'tf34', question: 'Una prensa libre y crítica puede fortalecer la rendición de cuentas institucional.', answer: true },
+    { id: 'tf35', question: 'Las instituciones extractivas tienden a distribuir equitativamente los recursos.', answer: false },
+    { id: 'tf36', question: 'Los derechos de propiedad intelectual incentivan la innovación tecnológica.', answer: true },
+    { id: 'tf37', question: 'El acceso desigual a la justicia puede perpetuar la pobreza.', answer: true },
+    { id: 'tf38', question: 'La credibilidad de las políticas económicas no tiene efectos sobre la inflación.', answer: false },
+    { id: 'tf39', question: 'Una administración pública con meritocracia ayuda a reducir la corrupción.', answer: true },
+    { id: 'tf40', question: 'La polarización política extrema puede afectar negativamente el desarrollo institucional.', answer: true },
+
+    // Documento 3: El papel del estado y la calidad del sector público (Tanzi 2000)
+    { id: 'tf41', question: 'Las reformas de primera generación se centraron en la estabilización macroeconómica y la liberalización.', answer: true },
+    { id: 'tf42', question: 'Las reformas de segunda generación buscan mejorar la calidad de las instituciones públicas.', answer: true },
+    { id: 'tf43', question: 'Un sector público de gran tamaño garantiza automáticamente servicios de alta calidad.', answer: false },
+    { id: 'tf44', question: 'La corrupción reduce la eficiencia del gasto público.', answer: true },
+    { id: 'tf45', question: 'La descentralización administrativa siempre reduce la corrupción.', answer: false },
+    { id: 'tf46', question: 'Un sistema tributario simple facilita el cumplimiento de las obligaciones fiscales.', answer: true },
+    { id: 'tf47', question: 'La transparencia fiscal ayuda a mejorar la confianza de los ciudadanos en el gobierno.', answer: true },
+    { id: 'tf48', question: 'Las reformas de primera generación nunca incluyen privatizaciones.', answer: false },
+    { id: 'tf49', question: 'Una burocracia profesional basada en méritos mejora la prestación de servicios.', answer: true },
+    { id: 'tf50', question: 'La evasión fiscal no afecta la capacidad del estado para proveer bienes públicos.', answer: false },
+    { id: 'tf51', question: 'El gasto público ineficiente puede generar déficit fiscales persistentes.', answer: true },
+    { id: 'tf52', question: 'La captura del estado por intereses privados suele disminuir la calidad de las políticas públicas.', answer: true },
+    { id: 'tf53', question: 'La función de estabilización del estado se refiere a su rol en promover la equidad distributiva.', answer: false },
+    { id: 'tf54', question: 'El fortalecimiento institucional es clave para el éxito de las reformas estructurales.', answer: true },
+    { id: 'tf55', question: 'El control interno y la auditoría son irrelevantes para la eficiencia pública.', answer: false },
+    { id: 'tf56', question: 'La cooperación entre diferentes niveles de gobierno es importante para las políticas públicas exitosas.', answer: true },
+    { id: 'tf57', question: 'El documento de Tanzi señala que las reformas de primera generación pueden mejorar la calidad del sector público por sí solas.', answer: false },
+    { id: 'tf58', question: 'Los incentivos adecuados para funcionarios públicos pueden reducir la corrupción.', answer: true },
+    { id: 'tf59', question: 'La credibilidad de las reglas fiscales influye en la disciplina presupuestaria.', answer: true },
+    { id: 'tf60', question: 'Las instituciones de control externo, como las contralorías, no son necesarias para la rendición de cuentas.', answer: false },
+
+    // Documento 4: Chile puede crecer más rápido (Guo y Schaechter 2025)
+    { id: 'tf61', question: 'Chile enfrenta una tendencia demográfica de envejecimiento de la población.', answer: true },
+    { id: 'tf62', question: 'La productividad laboral en Chile ha aumentado aceleradamente en la última década.', answer: false },
+    { id: 'tf63', question: 'La inversión en investigación y desarrollo en Chile es menor que el promedio de la OCDE.', answer: true },
+    { id: 'tf64', question: 'El crecimiento económico de Chile depende en parte del precio internacional del cobre.', answer: true },
+    { id: 'tf65', question: 'Las barreras regulatorias pueden frenar la inversión privada en Chile.', answer: true },
+    { id: 'tf66', question: 'Una mayor participación de mujeres en la fuerza laboral puede impulsar el crecimiento.', answer: true },
+    { id: 'tf67', question: 'El documento sugiere que la educación técnica no tiene impacto en la productividad.', answer: false },
+    { id: 'tf68', question: 'La informalidad laboral en Chile es insignificante según los autores.', answer: false },
+    { id: 'tf69', question: 'La digitalización y adopción de nuevas tecnologías son importantes para el crecimiento futuro.', answer: true },
+    { id: 'tf70', question: 'Schaechter y Guo sostienen que el envejecimiento poblacional aumentará la tasa natural de crecimiento.', answer: false },
+    { id: 'tf71', question: 'La mejora de la competencia en el sector eléctrico es una recomendación para Chile.', answer: true },
+    { id: 'tf72', question: 'El documento destaca que las exportaciones de servicios pueden diversificar la economía chilena.', answer: true },
+    { id: 'tf73', question: 'La estabilidad macroeconómica no guarda relación con la confianza de los inversionistas.', answer: false },
+    { id: 'tf74', question: 'El fortalecimiento del mercado de capitales puede aumentar el acceso al financiamiento.', answer: true },
+    { id: 'tf75', question: 'Un entorno regulatorio eficiente puede reducir los costos para las pequeñas y medianas empresas.', answer: true },
+    { id: 'tf76', question: 'El documento subraya la necesidad de aumentar la participación de la población adulta mayor en el empleo.', answer: true },
+    { id: 'tf77', question: 'La reforma del sistema de pensiones no tiene impacto en la tasa de ahorro nacional.', answer: false },
+    { id: 'tf78', question: 'Las políticas de transición energética se consideran irrelevantes para el futuro de Chile.', answer: false },
+    { id: 'tf79', question: 'La burocracia pesada en permisos ambientales puede retrasar proyectos de inversión.', answer: true },
+    { id: 'tf80', question: 'La incorporación de talento extranjero altamente calificado puede apoyar el crecimiento chileno.', answer: true },
+
+    // Documento 5: Otros textos de la colección (traducción y notas institucionales)
+    { id: 'tf81', question: 'El prefacio del documento menciona la creación del International Center for Economic Growth (ICEG).', answer: true },
+    { id: 'tf82', question: 'La Board of Overseers del ICEG está compuesta por figuras internacionales.', answer: true },
+    { id: 'tf83', question: 'El documento traducido al español elimina cualquier referencia al comité de supervisión original.', answer: false },
+    { id: 'tf84', question: 'El texto destaca que el ICEG promueve la investigación sobre políticas de desarrollo en países emergentes.', answer: true },
+    { id: 'tf85', question: 'Según el material, el ICEG no tiene programas de conferencias ni seminarios.', answer: false },
+    { id: 'tf86', question: 'La lista de la Board of Overseers incluye representantes de Asia, Europa y América Latina.', answer: true },
+    { id: 'tf87', question: 'Los autores del documento “Institutional obstacles to Latin American growth” se llaman Silvio Borner, Aymo Brunetti y Beatrice Weder.', answer: true },
+    { id: 'tf88', question: 'El texto sugiere que la traducción fue realizada con autorización de los autores.', answer: true },
+    { id: 'tf89', question: 'El ICEG es una organización con fines de lucro.', answer: false },
+    { id: 'tf90', question: 'El prefacio indica que el ICEG tiene su oficina administrativa en San Francisco, California.', answer: true },
+    { id: 'tf91', question: 'El consejo editorial del ICEG supervisa únicamente publicaciones académicas en inglés.', answer: false },
+    { id: 'tf92', question: 'El documento menciona que el ICEG organiza cinco series diferentes de publicaciones.', answer: true },
+    { id: 'tf93', question: 'Una de las series del ICEG se denomina Sector Studies.', answer: true },
+    { id: 'tf94', question: 'La traducción única omite la sección de agradecimientos.', answer: false },
+    { id: 'tf95', question: 'La lista de la Board of Overseers incluye a personalidades como Woo-Chong Kim y Abdullatif Al-Hamad.', answer: true },
+    { id: 'tf96', question: 'El ICEG cuenta con proyectos de asistencia técnica a gobiernos mediante su red de centros.', answer: true },
+    { id: 'tf97', question: 'El texto señala que Pedro Pablo Kuczynski es presidente honorario del ICEG.', answer: false },
+    { id: 'tf98', question: 'Entre los miembros del ICEG se encuentran académicos y empresarios.', answer: true },
+    { id: 'tf99', question: 'El documento de traducción menciona que el ICEG tiene su sede en Panamá.', answer: true },
+    { id: 'tf100', question: 'El material traducido identifica varias oficinas regionales del ICEG distribuidas globalmente.', answer: true },
+    
+    // Seguimos agregando preguntas de verdadero/falso para alcanzar 200
+    // Más de economía
+    { id: 'tf101', question: 'El ingreso nacional bruto incluye los ingresos de factores recibidos del exterior.', answer: true },
+    { id: 'tf102', question: 'La curva de Lorenz se utiliza para representar la distribución del ingreso.', answer: true },
+    { id: 'tf103', question: 'Una externalidad ocurre cuando una transacción afecta a terceros que no participan en ella.', answer: true },
+    { id: 'tf104', question: 'Los bienes de mérito son aquellos que el mercado tiende a subproveer debido a externalidades positivas.', answer: true },
+    { id: 'tf105', question: 'Un arancel siempre beneficia a los consumidores nacionales.', answer: false },
+    { id: 'tf106', question: 'El equilibrio general analiza múltiples mercados interrelacionados de manera simultánea.', answer: true },
+    { id: 'tf107', question: 'En una economía cerrada no hay comercio con el resto del mundo.', answer: true },
+    { id: 'tf108', question: 'El costo marginal es el costo de producir una unidad adicional.', answer: true },
+    { id: 'tf109', question: 'El dinero cumple las funciones de medio de intercambio, unidad de cuenta y depósito de valor.', answer: true },
+    { id: 'tf110', question: 'El tipo de interés real es igual al tipo de interés nominal más la tasa de inflación.', answer: false },
+    { id: 'tf111', question: 'La trampa de liquidez implica que la política monetaria pierde eficacia cuando las tasas de interés son muy bajas.', answer: true },
+    { id: 'tf112', question: 'Los impuestos progresivos tienen tasas que disminuyen cuando aumenta la base imponible.', answer: false },
+    { id: 'tf113', question: 'La tasa natural de desempleo refleja el desempleo cíclico producido por recesiones.', answer: false },
+    { id: 'tf114', question: 'El multiplicador keynesiano muestra cómo cambios en la inversión afectan el PIB más que proporcionalmente.', answer: true },
+    { id: 'tf115', question: 'La economía del comportamiento cuestiona la hipótesis de racionalidad absoluta.', answer: true },
+    { id: 'tf116', question: 'Un déficit fiscal expansionista incrementa la demanda agregada.', answer: true },
+    { id: 'tf117', question: 'La tasa de cambio flexible se mantiene fija respecto a otras monedas.', answer: false },
+    { id: 'tf118', question: 'En la teoría del ciclo económico real, las fluctuaciones se explican por shocks tecnológicos.', answer: true },
+    { id: 'tf119', question: 'La Curva de Phillips muestra una relación inversa de largo plazo entre inflación y desempleo.', answer: false },
+    { id: 'tf120', question: 'El ajuste estructural se asocia con medidas destinadas a mejorar la eficiencia económica.', answer: true },
+
+    // Más instituciones
+    { id: 'tf121', question: 'La rendición de cuentas es un principio clave de la gobernanza democrática.', answer: true },
+    { id: 'tf122', question: 'Las instituciones informales, como normas y costumbres, no afectan la economía.', answer: false },
+    { id: 'tf123', question: 'La primacía del derecho implica que todas las personas están sujetas a la ley.', answer: true },
+    { id: 'tf124', question: 'El control ciudadano y la participación pública pueden mejorar la calidad institucional.', answer: true },
+    { id: 'tf125', question: 'La captura regulatoria ocurre cuando las agencias de regulación actúan en beneficio de los regulados.', answer: true },
+    { id: 'tf126', question: 'Las fallas de coordinación pueden impedir la provisión eficiente de bienes públicos.', answer: true },
+    { id: 'tf127', question: 'La descentralización fiscal asigna más competencias a gobiernos subnacionales.', answer: true },
+    { id: 'tf128', question: 'El capital social solo refiere a bienes físicos como infraestructura.', answer: false },
+    { id: 'tf129', question: 'Los derechos de uso de la tierra son esenciales para la inversión agrícola.', answer: true },
+    { id: 'tf130', question: 'El corporativismo reduce la cooperación entre el sector privado y el sector público.', answer: false },
+    { id: 'tf131', question: 'Las políticas industriales deben complementarse con marcos institucionales sólidos.', answer: true },
+    { id: 'tf132', question: 'La confianza interpersonal se correlaciona positivamente con el crecimiento económico.', answer: true },
+    { id: 'tf133', question: 'La independencia del banco central ayuda a mantener la estabilidad de precios.', answer: true },
+    { id: 'tf134', question: 'Los sistemas judiciales retrasados pueden aumentar el costo de hacer negocios.', answer: true },
+    { id: 'tf135', question: 'El nepotismo promueve la eficiencia en las empresas públicas.', answer: false },
+    { id: 'tf136', question: 'La participación de mujeres en cargos de decisión puede mejorar la gobernanza.', answer: true },
+    { id: 'tf137', question: 'La reforma electoral no influye en la calidad democrática.', answer: false },
+    { id: 'tf138', question: 'El acceso a la información pública contribuye a combatir la corrupción.', answer: true },
+    { id: 'tf139', question: 'Las licencias y trámites excesivos incentivan la formalidad empresarial.', answer: false },
+    { id: 'tf140', question: 'Las iniciativas de gobierno electrónico pueden mejorar la transparencia.', answer: true },
+
+    // Más sobre reforma del sector público
+    { id: 'tf141', question: 'La profesionalización del servicio civil implica selección y promoción basadas en méritos.', answer: true },
+    { id: 'tf142', question: 'La evaluación de desempeño es innecesaria en el sector público.', answer: false },
+    { id: 'tf143', question: 'La modernización del sector público incluye adopción de nuevas tecnologías de gestión.', answer: true },
+    { id: 'tf144', question: 'La participación ciudadana en la formulación presupuestaria es un componente de la buena gobernanza.', answer: true },
+    { id: 'tf145', question: 'La coordinación interinstitucional es crucial para políticas transversales.', answer: true },
+    { id: 'tf146', question: 'La privatización de servicios públicos elimina la necesidad de regulación.', answer: false },
+    { id: 'tf147', question: 'El fortalecimiento del control interno puede prevenir desvíos de recursos públicos.', answer: true },
+    { id: 'tf148', question: 'La transparencia en la contratación pública reduce la posibilidad de colusión.', answer: true },
+    { id: 'tf149', question: 'Las alianzas público-privadas no requieren marcos legales claros.', answer: false },
+    { id: 'tf150', question: 'La cooperación internacional puede apoyar el fortalecimiento institucional.', answer: true },
+
+    // Más sobre economía chilena y perspectivas de crecimiento
+    { id: 'tf151', question: 'El capital humano se mide solo por el número de trabajadores.', answer: false },
+    { id: 'tf152', question: 'La inversión extranjera directa puede transferir tecnología y conocimientos.', answer: true },
+    { id: 'tf153', question: 'El cambio climático no afecta las proyecciones de crecimiento económico.', answer: false },
+    { id: 'tf154', question: 'El acceso al financiamiento es clave para que las empresas innoven.', answer: true },
+    { id: 'tf155', question: 'La competencia en mercados de telecomunicaciones puede reducir precios para los consumidores.', answer: true },
+    { id: 'tf156', question: 'El empleo informal no afecta la recaudación fiscal.', answer: false },
+    { id: 'tf157', question: 'La capacitación en habilidades digitales puede mejorar la empleabilidad.', answer: true },
+    { id: 'tf158', question: 'Las reformas educativas buscan adaptar los currículos a las demandas del mercado laboral.', answer: true },
+    { id: 'tf159', question: 'Las restricciones a la inmigración de talento especializado pueden limitar la innovación.', answer: true },
+    { id: 'tf160', question: 'La igualdad de género en el mercado laboral no influye en la tasa de crecimiento.', answer: false },
+
+    // Más sobre ICEG y traducción
+    { id: 'tf161', question: 'El ICEG fue fundado en 1985 como una organización sin fines de lucro.', answer: true },
+    { id: 'tf162', question: 'La Board of Overseers incluye a V. Seyyid Abdullai y Woo-Chong Kim.', answer: true },
+    { id: 'tf163', question: 'Abdullatif Al-Hamad fue miembro de la Board of Overseers del ICEG.', answer: true },
+    { id: 'tf164', question: 'El ICEG trabaja exclusivamente en Europa occidental.', answer: false },
+    { id: 'tf165', question: 'El documento menciona que el ICEG organiza conferencias y seminarios.', answer: true },
+    { id: 'tf166', question: 'La oficina principal del ICEG se encuentra en Ciudad de México.', answer: false },
+    { id: 'tf167', question: 'El prefacio indica que uno de los objetivos del ICEG es fortalecer la capacidad de instituciones indígenas.', answer: true },
+    { id: 'tf168', question: 'La red de centros del ICEG abarca proyectos en varios países en desarrollo.', answer: true },
+    { id: 'tf169', question: 'Pedro Pablo Kuczynski aparece como miembro activo de la Board of Overseers según la traducción.', answer: true },
+    { id: 'tf170', question: 'El material traducido describe que el ICEG incluye series de publicaciones como Sector Studies y Working Papers.', answer: true },
+    { id: 'tf171', question: 'La Board of Overseers es responsable de la administración cotidiana del ICEG.', answer: false },
+    { id: 'tf172', question: 'La organización mantiene oficinas administrativas en San Francisco, California.', answer: true },
+    { id: 'tf173', question: 'Los traductores eliminaron detalles sobre los contactos del ICEG.', answer: false },
+    { id: 'tf174', question: 'El documento original está escrito en inglés y se traduce al español en la colección.', answer: true },
+    { id: 'tf175', question: 'El ICEG no publica estudios de país.', answer: false },
+    { id: 'tf176', question: 'El contenido traducido indica que existen proyectos auspiciados por el ICEG en Asia y América Latina.', answer: true },
+    { id: 'tf177', question: 'El nombre del Presidente de la Board of Overseers no se menciona en la traducción.', answer: true },
+    { id: 'tf178', question: 'Las publicaciones del ICEG se centran únicamente en finanzas internacionales.', answer: false },
+    { id: 'tf179', question: 'La Board of Overseers incluye representantes de bancos multilaterales y empresas privadas.', answer: true },
+    { id: 'tf180', question: 'El ICEG colabora con la Universidad de San Francisco para investigaciones académicas.', answer: false },
+
+    // Preguntas extra de economía general
+    { id: 'tf181', question: 'Una función de producción muestra la relación entre insumos y producto máximo obtenible.', answer: true },
+    { id: 'tf182', question: 'La discriminación de precios consiste en cobrar el mismo precio a todos los consumidores.', answer: false },
+    { id: 'tf183', question: 'La diversificación puede reducir el riesgo en la cartera de inversiones.', answer: true },
+    { id: 'tf184', question: 'La tasa de desempleo juvenil suele ser menor que la tasa general de desempleo.', answer: false },
+    { id: 'tf185', question: 'El salario mínimo puede tener efectos sobre la contratación de trabajadores menos cualificados.', answer: true },
+    { id: 'tf186', question: 'La economía circular promueve la reducción, reutilización y reciclaje de materiales.', answer: true },
+    { id: 'tf187', question: 'El salario nominal ajustado por inflación es el salario real.', answer: true },
+    { id: 'tf188', question: 'La política de competencia busca proteger a los monopolios.', answer: false },
+    { id: 'tf189', question: 'El coaseguro y el coseguro son lo mismo en economía de la salud.', answer: false },
+    { id: 'tf190', question: 'La elasticidad ingreso de la demanda mide la respuesta de la cantidad demandada ante cambios en el ingreso.', answer: true },
+    { id: 'tf191', question: 'La propensión marginal a consumir indica cuánto del ingreso adicional se destina al ahorro.', answer: false },
+    { id: 'tf192', question: 'La depreciación monetaria hace que las exportaciones sean relativamente más baratas.', answer: true },
+    { id: 'tf193', question: 'El modelo de crecimiento de Solow incluye progreso tecnológico exógeno.', answer: true },
+    { id: 'tf194', question: 'La teoría de los juegos analiza situaciones de interacción estratégica entre agentes.', answer: true },
+    { id: 'tf195', question: 'El índice de Gini es una medida de desigualdad de ingresos.', answer: true },
+    { id: 'tf196', question: 'La hiperinflación se caracteriza por tasas de inflación moderadamente altas y estables.', answer: false },
+    { id: 'tf197', question: 'La paridad de poder adquisitivo sugiere que los tipos de cambio se ajustan para igualar precios de canastas similares.', answer: true },
+    { id: 'tf198', question: 'El capital físico incluye habilidades y educación.', answer: false },
+    { id: 'tf199', question: 'Una crisis bancaria puede generar pérdidas de confianza en el sistema financiero.', answer: true },
+    { id: 'tf200', question: 'La movilidad social es la capacidad de los individuos de cambiar de posición socioeconómica.', answer: true },
+];
+
+// Preguntas de selección múltiple (300)
+const mcQuestions = [
+    // Documento 1: Conceptos económicos básicos
+    { id: 'mc1', question: '¿Cuál de los siguientes es un bien público clásico?', options: ['Electricidad privada','Parques urbanos','Autos particulares','Relojes de pulsera'], answer: 1 },
+    { id: 'mc2', question: '¿Qué mide el PIB nominal?', options: ['El valor monetario de la producción a precios corrientes','El valor monetario de la producción a precios constantes','El ingreso promedio de los hogares','La cantidad de dinero circulante'], answer: 0 },
+    { id: 'mc3', question: 'La elasticidad-precio de la demanda será mayor (más elástica) cuando:', options: ['Existen pocos sustitutos','El bien es de primera necesidad','El bien representa una parte importante del ingreso','El horizonte temporal es muy corto'], answer: 2 },
+    { id: 'mc4', question: 'Un arancel impuesto sobre un bien importado suele:', options: ['Aumentar el precio interno del bien','Reducir los ingresos fiscales','Aumentar el consumo del bien importado','Eliminar la producción interna'], answer: 0 },
+    { id: 'mc5', question: '¿Cuál de las siguientes políticas es un ejemplo de política fiscal expansiva?', options: ['Aumento de impuestos','Disminución del gasto público','Reducción de impuestos','Incremento de la tasa de interés'], answer: 2 },
+    { id: 'mc6', question: 'La ventaja absoluta se refiere a:', options: ['Producir con menor costo de oportunidad','Producir más con el mismo número de recursos','Producir bienes más intensivos en trabajo','Exportar bienes con alta elasticidad'], answer: 1 },
+    { id: 'mc7', question: '¿Qué ocurre en un mercado de competencia perfecta?', options: ['Las empresas son tomadoras de precio','Hay fuertes barreras de entrada','Las empresas fijan precios discrecionalmente','La diferenciación del producto es alta'], answer: 0 },
+    { id: 'mc8', question: 'El índice de precios al consumidor (IPC) sirve para:', options: ['Medir la variación de precios de un conjunto de bienes y servicios','Calcular el PIB real','Estimar el tipo de cambio real','Determinar las reservas internacionales'], answer: 0 },
+    { id: 'mc9', question: 'La política monetaria expansiva implica:', options: ['Reducir la oferta monetaria','Subir la tasa de interés','Comprar bonos en el mercado abierto','Incrementar impuestos'], answer: 2 },
+    { id: 'mc10', question: 'La función de demanda agregada se desplaza a la derecha cuando:', options: ['Aumenta el ahorro','Disminuye la inversión','Aumenta el gasto público','Aumentan los impuestos'], answer: 2 },
+    { id: 'mc11', question: 'Un monopolio puede existir debido a:', options: ['Costos de entrada altos','Alta competencia','Intervención mínima del gobierno','Mercados perfectamente contestables'], answer: 0 },
+    { id: 'mc12', question: 'El equilibrio de mercado se caracteriza por:', options: ['Exceso de oferta','Exceso de demanda','Igualdad entre cantidad ofrecida y demandada','Costos de producción inexistentes'], answer: 2 },
+    { id: 'mc13', question: 'La tasa de inflación se calcula como:', options: ['La variación porcentual del IPC','La variación absoluta del PIB','El cambio en las reservas internacionales','El tipo de interés nominal menos el real'], answer: 0 },
+    { id: 'mc14', question: 'La curva de oferta de trabajo tiene pendiente positiva porque:', options: ['Los trabajadores desean trabajar menos cuando el salario sube','Más salario incentiva a trabajar más','No existe relación entre salario y horas','Los salarios fijos son irrelevantes'], answer: 1 },
+    { id: 'mc15', question: 'El multiplicador fiscal keynesiano indica que:', options: ['Un aumento del gasto público tiene un efecto menor que proporcional en el PIB','Un recorte de impuestos siempre reduce el ingreso','Los cambios en la política monetaria no afectan la demanda agregada','Un aumento del gasto público puede generar un incremento múltiple del PIB',], answer: 3 },
+    { id: 'mc16', question: '¿Cuál de los siguientes factores desplaza la curva de oferta de un bien a la izquierda?', options: ['Una mejora tecnológica','Una reducción en los costos de insumos','Un impuesto específico al productor','Un subsidio a la producción'], answer: 2 },
+    { id: 'mc17', question: 'El producto marginal del trabajo es:', options: ['El producto medio de cada trabajador','La producción adicional generada por un trabajador extra','El salario del trabajador promedio','La producción total menos el producto total previo'], answer: 1 },
+    { id: 'mc18', question: '¿Qué afirma la teoría de la paridad del poder adquisitivo?', options: ['El tipo de cambio real se mantiene constante a corto plazo','Los tipos de cambio nominales se ajustan para que los precios internos y externos sean iguales','La balanza comercial siempre está en equilibrio','El tipo de interés real es igual a la inflación esperada'], answer: 1 },
+    { id: 'mc19', question: 'El índice de Gini cercano a 0 indica:', options: ['Alta desigualdad','Baja desigualdad','Alto crecimiento','Alta inflación'], answer: 1 },
+    { id: 'mc20', question: '¿Qué función cumple el dinero como depósito de valor?', options: ['Permite ahorrar poder adquisitivo en el tiempo','Facilita el intercambio directo de bienes','Sirve para calcular el PIB','Incrementa la demanda agregada'], answer: 0 },
+    { id: 'mc21', question: 'La política monetaria contractiva busca:', options: ['Estimular la economía','Incrementar la oferta monetaria','Reducir la inflación','Aumentar la deuda pública'], answer: 2 },
+    { id: 'mc22', question: 'En un monopolio natural, la existencia de economías de escala hace que:', options: ['Más empresas en el mercado sean eficientes','Una sola empresa produzca a menor costo que varias','La competencia sea esencial para la eficiencia','Los precios siempre se mantengan bajos'], answer: 1 },
+    { id: 'mc23', question: 'La tasa de interés real se calcula aproximadamente como:', options: ['Tasa nominal menos inflación','Tasa nominal más inflación','La inflación menos el tipo de cambio','La tasa de desempleo menos la inflación'], answer: 0 },
+    { id: 'mc24', question: '¿Cuál de los siguientes es un ejemplo de bien inferior?', options: ['Productos gourmet','Computadoras de última generación','Transporte público','Servicios médicos privados'], answer: 2 },
+    { id: 'mc25', question: 'La curva de Laffer relaciona:', options: ['Tipo de interés y ahorro','Tasa impositiva y recaudación fiscal','Inflación y desempleo','Tipo de cambio y balanza comercial'], answer: 1 },
+    { id: 'mc26', question: 'Una depreciación de la moneda nacional suele:', options: ['Encarecer las exportaciones','Encarecer las importaciones','No afectar el comercio exterior','Reducir el ingreso de divisas'], answer: 1 },
+    { id: 'mc27', question: 'La teoría de la expectativa racional sugiere que:', options: ['Los agentes cometen errores sistemáticos','Las políticas macroeconómicas son siempre efectivas','Los agentes usan toda la información disponible para formar expectativas','La inflación siempre genera crecimiento'], answer: 2 },
+    { id: 'mc28', question: 'El índice de desarrollo humano (IDH) incluye:', options: ['Ingresos per cápita, esperanza de vida y nivel educativo','Ingresos per cápita y exportaciones','Gasto público e inflación','Productividad del sector agrícola'], answer: 0 },
+    { id: 'mc29', question: '¿Cuál de los siguientes no es un factor de producción?', options: ['Tierra','Capital','Trabajo','Dinero'], answer: 3 },
+    { id: 'mc30', question: 'El valor actual neto (VAN) de un proyecto se usa para:', options: ['Decidir si los ingresos futuros descontados superan los costos','Calcular la tasa de inflación','Estimar el costo de los impuestos','Evaluar la política fiscal'], answer: 0 },
+
+    // Documento 2: Instituciones y obstáculos al crecimiento
+    { id: 'mc31', question: '¿Qué es el estado de derecho?', options: ['Una doctrina filosófica','La supremacía del poder ejecutivo','El principio de que todos están sujetos a la ley','Una forma de política fiscal'], answer: 2 },
+    { id: 'mc32', question: 'La corrupción se define como:', options: ['El uso del poder público para beneficio privado','La competencia de muchas firmas','El pago de impuestos a tiempo','El aumento de la productividad laboral'], answer: 0 },
+    { id: 'mc33', question: 'Según Borner, Brunetti y Weder, el capital social consiste en:', options: ['Máquinas y herramientas para la producción','La red de relaciones de confianza y cooperación entre individuos','El capital invertido en empresas públicas','Recursos naturales explotables'], answer: 1 },
+    { id: 'mc34', question: 'Un sistema judicial independiente puede:', options: ['Reducir la seguridad jurídica','Fomentar la corrupción','Aumentar la previsibilidad de los contratos','Hacer irrelevante la inversión extranjera'], answer: 2 },
+    { id: 'mc35', question: 'La informalidad económica a menudo surge debido a:', options: ['Impuestos bajos y poca regulación','Trámites sencillos y claridad normativa','Altos costos de cumplimiento y marcos regulatorios complejos','Falta de mano de obra',], answer: 2 },
+    { id: 'mc36', question: 'Las instituciones extractivas son aquellas que:', options: ['Promueven la innovación tecnológica','Fomentan la distribución equitativa','Benefician a una élite en detrimento de la mayoría','Garantizan el acceso universal a la educación'], answer: 2 },
+    { id: 'mc37', question: 'La falta de transparencia gubernamental puede conducir a:', options: ['Mayor confianza en las instituciones','Mayor participación ciudadana','Corrupción y uso ineficiente de recursos','Menor riesgo país'], answer: 2 },
+    { id: 'mc38', question: '¿Qué elemento NO pertenece a un entorno institucional sólido?', options: ['Seguridad jurídica','Políticas económicas impredecibles','Regulaciones claras y estables','Rendición de cuentas'], answer: 1 },
+    { id: 'mc39', question: '¿Cuál de los siguientes es un ejemplo de capital humano?', options: ['Carreteras y puentes','Conocimiento y habilidades de la fuerza laboral','Tierras agrícolas','Reservas de petróleo'], answer: 1 },
+    { id: 'mc40', question: 'El clientelismo político se refiere a:', options: ['La competencia justa entre partidos','La obtención de votos mediante favores y prebendas','El cumplimiento de la ley con integridad','La cooperación entre organismos reguladores'], answer: 1 },
+    { id: 'mc41', question: 'Borner y sus colegas argumentan que:', options: ['La inversión no depende de instituciones','La protección de derechos de propiedad es clave para el crecimiento','Los mercados sin regulación son eficientes siempre','Las políticas macroeconómicas bastan para el desarrollo'], answer: 1 },
+    { id: 'mc42', question: 'Un régimen de propiedad bien definido puede:', options: ['Reducir la inversión productiva','Crear incentivos para la innovación','Impedir la asignación eficiente de recursos','Aumentar el riesgo de expropiación'], answer: 1 },
+    { id: 'mc43', question: '¿Cuál de los siguientes no es un componente de la buena gobernanza?', options: ['Estado de derecho','Transparencia','Participación ciudadana','Omisión de controles'], answer: 3 },
+    { id: 'mc44', question: 'La captura regulatoria implica que:', options: ['Los reguladores protegen a los consumidores','El gobierno captura a las empresas privadas','Las empresas influyen excesivamente en los organismos reguladores','Los funcionarios aplican normas estrictas'], answer: 2 },
+    { id: 'mc45', question: 'La polarización política extrema puede conducir a:', options: ['Mejora de la cooperación legislativa','Bloqueos institucionales y dificultad para aprobar reformas','Mayor certeza en las políticas públicas','Tolerancia a la corrupción'], answer: 1 },
+    { id: 'mc46', question: 'Un sistema de impartición de justicia lento y costoso puede:', options: ['Reducir el costo de cumplimiento de contratos','Aumentar la informalidad y desincentivar la inversión','Atraer inversiones extranjeras','Incrementar la productividad laboral'], answer: 1 },
+    { id: 'mc47', question: 'Las instituciones de control, como contralorías y tribunales de cuentas, se encargan de:', options: ['Implementar políticas públicas','Auditar y supervisar el uso de recursos públicos','Legislar sobre reformas económicas','Ejercer la función judicial penal'], answer: 1 },
+    { id: 'mc48', question: 'La confianza interpersonal y la cooperación social pueden:', options: ['Sustituir completamente las leyes formales','Complementar las instituciones formales y potenciar el crecimiento','Inhibir la inversión privada','Carecer de efectos en la economía'], answer: 1 },
+    { id: 'mc49', question: 'Una prensa libre y crítica en una democracia puede ayudar a:', options: ['Reducir la rendición de cuentas','Informar y controlar al gobierno','Incrementar la impunidad','Eliminar la competencia política'], answer: 1 },
+    { id: 'mc50', question: '¿Qué se entiende por capital social?', options: ['El stock de maquinaria y equipo','La suma de activos físicos de un país','Las redes y normas que facilitan la cooperación entre personas','El capital invertido en bancos'], answer: 2 },
+    { id: 'mc51', question: 'Las normas sociales e instituciones informales:', options: ['No interfieren con la economía','Pueden complementar o sustituir a las instituciones formales','Son irrelevantes en las políticas públicas','Siempre mejoran la eficiencia'], answer: 1 },
+    { id: 'mc52', question: 'El índice de percepción de la corrupción (CPI) mide:', options: ['La libertad económica de los países','La transparencia de sus instituciones','El tamaño del gasto público','El nivel de ingresos per cápita'], answer: 1 },
+    { id: 'mc53', question: 'Los costos de transacción son:', options: ['Los costos de producción de bienes','Los costos asociados a negociar y hacer cumplir contratos','Los impuestos que se pagan al gobierno','Los costos de oportunidad de la producción'], answer: 1 },
+    { id: 'mc54', question: 'La eficacia de una institución depende de:', options: ['Su tamaño en recursos','Sus líderes únicamente','Su capacidad para hacer cumplir normas y generar confianza','Su ubicación geográfica'], answer: 2 },
+    { id: 'mc55', question: 'Una reforma institucional que fortalece el poder judicial busca:', options: ['Limitar la independencia de los jueces','Asegurar la igualdad ante la ley','Reducir la transparencia','Incrementar la corrupción'], answer: 1 },
+    { id: 'mc56', question: 'El concepto de capital humano se relaciona con:', options: ['El número de empresas en el país','La calidad de la infraestructura','La educación y habilidades de las personas','La inversión en moneda extranjera'], answer: 2 },
+    { id: 'mc57', question: 'El clientelismo tiende a:', options: ['Fortalecer la meritocracia','Garantizar políticas públicas de largo plazo','Concentrar beneficios en grupos específicos','Fomentar la competencia justa'], answer: 2 },
+    { id: 'mc58', question: 'Una regulación clara y estable contribuye a:', options: ['Reducir la inversión extranjera','Generar incertidumbre jurídica','Facilitar la planificación empresarial','Aumentar la informalidad'], answer: 2 },
+    { id: 'mc59', question: '¿Cuál de los siguientes se considera un derecho de propiedad intelectual?', options: ['Marcas registradas','Ingreso por trabajo','Tierras estatales','Ríos navegables'], answer: 0 },
+    { id: 'mc60', question: 'La polarización política puede afectar negativamente al crecimiento porque:', options: ['Fomenta la colaboración parlamentaria','Genera incertidumbre y retrasos en la aprobación de reformas','Reduce los costos de transacción','Aumenta la transparencia'], answer: 1 },
+
+    // Documento 3: Reformas del sector público y papel del Estado
+    { id: 'mc61', question: 'Las reformas de primera generación incluyeron principalmente:', options: ['Descentralización y mejoras regulatorias','Privatizaciones y liberalización comercial','Fortalecimiento de instituciones de control','Modernización de la administración pública'], answer: 1 },
+    { id: 'mc62', question: 'Las reformas de segunda generación se enfocan en:', options: ['Estabilidad macroeconómica y apertura comercial','Reducción del tamaño del estado','Mejora de la calidad institucional y administrativa','Liberalización de precios y salarios'], answer: 2 },
+    { id: 'mc63', question: 'La calidad del sector público se mide por:', options: ['El tamaño del gasto público','La eficacia con que provee bienes y servicios','La cantidad de impuestos recaudados','La participación del sector privado'], answer: 1 },
+    { id: 'mc64', question: 'La corrupción en el sector público se reduce cuando:', options: ['Hay poca supervisión','Los salarios de los funcionarios son bajos','Existen incentivos y sanciones claras','Las decisiones se toman de manera opaca'], answer: 2 },
+    { id: 'mc65', question: 'La transparencia fiscal implica:', options: ['Ocultar información presupuestaria','Publicar las cuentas y gastos del estado','Evitar auditorías externas','Reducir la recaudación',], answer: 1 },
+    { id: 'mc66', question: 'El control interno en el sector público sirve para:', options: ['Obstaculizar la innovación','Detectar irregularidades y prevenir fraudes','Aumentar la autonomía de las agencias','Reducir la transparencia'], answer: 1 },
+    { id: 'mc67', question: 'Un sistema tributario complejo puede llevar a:', options: ['Mayor cumplimiento voluntario','Más evasión fiscal y costos de administración','Menos burocracia','Mejora de la equidad'], answer: 1 },
+    { id: 'mc68', question: 'La descentralización fiscal consiste en:', options: ['Recentralizar los servicios públicos','Asignar competencias y recursos a gobiernos subnacionales','Reducir la autonomía de los municipios','Eliminar los impuestos locales'], answer: 1 },
+    { id: 'mc69', question: 'La profesionalización del servicio civil se refiere a:', options: ['Nombrar a familiares en cargos públicos','Seleccionar y promover funcionarios basándose en méritos','Utilizar criterios políticos en la contratación','Ignorar la capacitación continua'], answer: 1 },
+    { id: 'mc70', question: 'Una reforma administrativa que mejora el acceso a la información pública puede:', options: ['Aumentar la corrupción','Disminuir la participación ciudadana','Fortalecer la rendición de cuentas','Generar menos confianza en el gobierno'], answer: 2 },
+    { id: 'mc71', question: 'Las reformas de segunda generación surgieron porque:', options: ['Las reformas de primera generación resolvieron todos los problemas','Se necesitaba mejorar la calidad del estado luego de la estabilización','La economía global dejó de influir en los países','Los países querían aumentar el tamaño del sector público'], answer: 1 },
+    { id: 'mc72', question: 'El fortalecimiento de las contralorías y tribunales de cuentas busca:', options: ['Eliminar la auditoría externa','Aumentar la discrecionalidad política','Mejorar el control del uso de recursos públicos','Reducir la transparencia'], answer: 2 },
+    { id: 'mc73', question: 'La función de distribución del Estado se refiere a:', options: ['Estabilizar la economía','Asignar eficientemente los recursos escasos','Promover la equidad y redistribución del ingreso','Producción de bienes privados'], answer: 2 },
+    { id: 'mc74', question: 'La reforma del sector salud en un marco de segunda generación podría incluir:', options: ['Privatizar todos los hospitales sin regulación','Mejorar la eficiencia y calidad de los servicios públicos de salud','Recortar el presupuesto de salud drásticamente','Desincentivar la formación de personal sanitario'], answer: 1 },
+    { id: 'mc75', question: 'La reforma educativa integral busca:', options: ['Mantener currículos obsoletos','Reducir la capacitación docente','Mejorar la calidad de la enseñanza y modernizar programas','Eliminar la evaluación educativa'], answer: 2 },
+    { id: 'mc76', question: 'La gobernanza del sector público incluye:', options: ['Procesos de toma de decisiones transparentes y participación ciudadana','Utilizar criterios partidistas en la asignación de recursos','Evitar el control externo','Omitir la evaluación de resultados'], answer: 0 },
+    { id: 'mc77', question: '¿Cuál es un componente clave de la reforma del sector público según Tanzi?', options: ['Incrementar la inflación','Fortalecer la competencia en mercados privatizados','Reducir la profesionalización del servicio civil','Evitar la cooperación internacional'], answer: 1 },
+    { id: 'mc78', question: 'La evasión fiscal puede reducirse mediante:', options: ['Normas complejas','Sistemas de recaudación eficientes y simplificados','Falta de sanciones','Opacidad en la gestión tributaria'], answer: 1 },
+    { id: 'mc79', question: 'La cooperación entre organismos públicos a nivel horizontal (interinstitucional) ayuda a:', options: ['Duplicar esfuerzos y gastos','Generar sinergias y políticas coherentes','Incrementar la burocracia sin resultados','Evitar el intercambio de información'], answer: 1 },
+    { id: 'mc80', question: 'Las reglas fiscales creíbles se diseñan para:', options: ['Gastar sin restricciones','Mantener la disciplina presupuestaria y la sostenibilidad de la deuda','Reducir la transparencia','Incrementar la discrecionalidad política'], answer: 1 },
+    { id: 'mc81', question: 'El tamaño del sector público debería evaluarse principalmente por:', options: ['El porcentaje del PIB que gasta','La calidad y eficiencia de los servicios que brinda','El número de empleados públicos','La cuantía de impuestos'], answer: 1 },
+    { id: 'mc82', question: 'Una burocracia profesional y bien pagada puede:', options: ['Incrementar la corrupción','Mejorar la motivación y reducir la captura del Estado','Hacer innecesaria la rendición de cuentas','Generar déficit fiscal',], answer: 1 },
+    { id: 'mc83', question: 'La modernización del sector público incluye:', options: ['Transformación digital y gobierno electrónico','Frenar el uso de datos abiertos','Evitar la capacitación de empleados','Eliminar la evaluación de políticas'], answer: 0 },
+    { id: 'mc84', question: 'La descentralización sin capacidades locales puede llevar a:', options: ['Resultados exitosos','Ineficiencias y corrupción en niveles subnacionales','Mayor participación ciudadana efectiva','Mejora inmediata de servicios'], answer: 1 },
+    { id: 'mc85', question: 'Una reforma para combatir la corrupción en adquisiciones públicas podría incluir:', options: ['Compra directa sin licitaciones','Licitaciones transparentes y competencia abierta','Menor participación de observadores ciudadanos','Uso de criterios arbitrarios'], answer: 1 },
+    { id: 'mc86', question: 'Las instituciones que aseguran la libertad de prensa contribuyen a:', options: ['Evitar la rendición de cuentas','Informar a la ciudadanía y vigilar el poder','Incrementar la captura del Estado','Reducir la participación política'], answer: 1 },
+    { id: 'mc87', question: 'Según Tanzi, la estabilidad macroeconómica es:', options: ['Irrelevante para la confianza en las políticas públicas','Un requisito previo para las reformas estructurales exitosas','Contraria a la transparencia fiscal','Facilitada por la evasión fiscal'], answer: 1 },
+    { id: 'mc88', question: 'Las reformas de primera generación a menudo incluyeron:', options: ['Ajustes fiscales y privatizaciones','Alianzas público-privadas con marcos legales sólidos','Mejora de la administración de justicia','Descentralización participativa'], answer: 0 },
+    { id: 'mc89', question: '¿Qué propósito tiene la profesionalización del servicio civil?', options: ['Favorecer el nepotismo','Garantizar que los funcionarios sean nombrados por méritos y capacidades','Eliminar la igualdad de oportunidades','Incrementar la discrecionalidad'], answer: 1 },
+    { id: 'mc90', question: 'La reforma del sector público en la era digital implica:', options: ['No utilizar tecnologías de información','Seguir procesos tradicionales de papel','Adoptar herramientas tecnológicas y mejorar el acceso a datos','Aumentar el secreto gubernamental'], answer: 2 },
+    { id: 'mc91', question: 'La captura del Estado se produce cuando:', options: ['El Estado toma control de empresas privadas','Intereses privados influyen en la formulación de políticas para su beneficio','El Estado brinda servicios públicos universales','No existe una clase empresarial'], answer: 1 },
+    { id: 'mc92', question: 'Un sistema tributario equitativo busca:', options: ['Gravar proporcionalmente según la capacidad de pago','Evitar impuestos progresivos','Redistribuir la riqueza de los pobres a los ricos','Eliminar la base imponible de altos ingresos'], answer: 0 },
+    { id: 'mc93', question: 'Las contralorías ejercen un control:', options: ['Preventivo y concurrente sobre el gasto público','Legislativo exclusivamente','Judicial únicamente','Irrelevante en la gestión pública'], answer: 0 },
+    { id: 'mc94', question: 'La rendición de cuentas en el sector público significa:', options: ['Evitar reportar resultados','Responder ante la ciudadanía por decisiones y uso de recursos','Eliminar la transparencia de los procesos','Garantizar impunidad'], answer: 1 },
+    { id: 'mc95', question: 'Una reforma laboral orientada a mejorar la productividad puede incluir:', options: ['Eliminar la capacitación','Reducir la jornada laboral a cero','Incentivar la formación y flexibilidad','Aumentar la informalidad'], answer: 2 },
+    { id: 'mc96', question: 'La función de estabilización del Estado implica:', options: ['Evitar cualquier intervención en la economía','Utilizar políticas fiscales y monetarias para suavizar el ciclo económico','Garantizar la libertad de prensa','Redistribuir ingresos mediante impuestos progresivos'], answer: 1 },
+    { id: 'mc97', question: 'Las reformas de segunda generación consideran que la calidad institucional es:', options: ['Secundaria frente a la apertura comercial','Un factor clave para el crecimiento sostenible','Irrelevante para la inversión','Automáticamente garantizada por la primera generación'], answer: 1 },
+    { id: 'mc98', question: '¿Cuál de las siguientes no es una función del Estado mencionada por Tanzi?', options: ['Distribuir el ingreso','Estabilizar la economía','Asignar bienes y servicios','Maximizar las ganancias de monopolios'], answer: 3 },
+    { id: 'mc99', question: 'La reforma del sistema tributario puede contemplar:', options: ['Reducir impuestos a cero en todos los niveles','Simplificar la estructura impositiva y ampliar la base','Eliminar la administración tributaria','Hacer retroactivos los impuestos'], answer: 1 },
+    { id: 'mc100', question: 'La auditoría interna en el sector público tiene como objetivo:', options: ['Desperdiciar recursos','Evaluar y mejorar procesos internos','Crear duplicidad de funciones','Eliminar la responsabilidad administrativa'], answer: 1 },
+
+    // Documento 4: Chile puede crecer más rápido (Guo & Schaechter)
+    { id: 'mc101', question: 'Según el documento, uno de los desafíos demográficos para Chile es:', options: ['Una población joven en rápido crecimiento','El envejecimiento de la población y bajo crecimiento de la fuerza laboral','La inmigración masiva de trabajadores cualificados','La reducción de la esperanza de vida'], answer: 1 },
+    { id: 'mc102', question: 'La productividad laboral en Chile se ha visto afectada por:', options: ['Fuerte inversión en I+D','Alta participación laboral femenina','Baja inversión en capital humano y tecnología','Déficit fiscal estructural'], answer: 2 },
+    { id: 'mc103', question: '¿Qué política recomiendan los autores para incentivar la innovación?', options: ['Reducir el acceso a la educación','Incrementar la inversión en I+D y mejorar la colaboración público-privada','Incrementar aranceles a la importación de tecnología','Frenar la inmigración de talento',], answer: 1 },
+    { id: 'mc104', question: 'La diversificación de la economía chilena implica:', options: ['Mantener la dependencia del cobre','Promover sectores como servicios y manufacturas de alto valor','Reducir las exportaciones','Evitar acuerdos comerciales'], answer: 1 },
+    { id: 'mc105', question: '¿Qué reforma del mercado laboral sugieren los autores?', options: ['Eliminar la protección al empleo formal','Reducir la participación de las mujeres en el trabajo','Facilitar la formalización y promover la capacitación','Aumentar la jornada laboral sin compensación'], answer: 2 },
+    { id: 'mc106', question: 'La transformación digital en Chile requiere:', options: ['Inversión en infraestructura de banda ancha y habilidades digitales','Reducir el acceso a internet','Limitar la competencia en telecomunicaciones','Desincentivar el comercio electrónico'], answer: 0 },
+    { id: 'mc107', question: '¿Cuál es el rol del capital humano en el crecimiento económico, según el documento?', options: ['Es irrelevante para la productividad','Es clave para mejorar la productividad y adaptarse a cambios tecnológicos','Solo importa para la agricultura','Reduce la competitividad de las empresas'], answer: 1 },
+    { id: 'mc108', question: 'La regulación excesiva puede causar:', options: ['Agilización de trámites','Reducción de costos','Menor inversión y mayores barreras de entrada','Aumento inmediato de productividad'], answer: 2 },
+    { id: 'mc109', question: 'El envejecimiento demográfico puede contrarrestarse con políticas que:', options: ['Reducen la edad de jubilación drásticamente','Aumentan la participación laboral de mujeres y adultos mayores','Prohíben la inmigración','Eliminan la educación técnica'], answer: 1 },
+    { id: 'mc110', question: 'Una estrategia para aumentar la productividad en Chile es:', options: ['Reducir la competencia en todos los sectores','Concentrar las exportaciones en materias primas','Impulsar la adopción de tecnologías digitales y mejorar la eficiencia','Eliminar los incentivos a la innovación'], answer: 2 },
+    { id: 'mc111', question: '¿Por qué es importante diversificar las exportaciones chilenas?', options: ['Para depender exclusivamente de un producto','Para reducir la vulnerabilidad a los precios del cobre','Para reducir la productividad laboral','Para eliminar la competencia internacional'], answer: 1 },
+    { id: 'mc112', question: 'La educación técnica y profesional en Chile debería:', options: ['Adaptarse a las demandas del mercado y mejorar la formación práctica','Reducirse para fomentar estudios teóricos','Mantener planes de estudio obsoletos','Limitar la cooperación con el sector privado'], answer: 0 },
+    { id: 'mc113', question: 'El mercado de capitales chileno se beneficiaría de:', options: ['Mayores restricciones a la inversión extranjera','Menor transparencia financiera','Fortalecimiento de marcos regulatorios y profundización del mercado','Aumento de la informalidad'], answer: 2 },
+    { id: 'mc114', question: 'La inclusión financiera y el acceso al crédito promueven:', options: ['Menor inversión','La expansión de empresas y emprendimientos','Mayor evasión fiscal','Mayor inflación'], answer: 1 },
+    { id: 'mc115', question: 'Para mejorar la eficiencia del transporte público en Santiago se sugiere:', options: ['Reducir la inversión en infraestructura','Modernizar el transporte y fomentar la electromovilidad','Aumentar la congestión vehicular','Eliminar subsidios al transporte'], answer: 1 },
+    { id: 'mc116', question: 'El fortalecimiento de la competencia en la generación eléctrica puede:', options: ['Aumentar los precios de la energía','Reducir los incentivos a la inversión','Mejorar la eficiencia y reducir costos para los consumidores','Eliminar la necesidad de regulación'], answer: 2 },
+    { id: 'mc117', question: 'El envejecimiento de la población afecta la economía porque:', options: ['Aumenta la fuerza laboral','Aumenta la tasa de ahorro automáticamente','Reduce la proporción de personas en edad laboral y aumenta el gasto en pensiones','No influye en la productividad'], answer: 2 },
+    { id: 'mc118', question: 'Una recomendación para aumentar la participación femenina en el mercado laboral es:', options: ['Reducir las licencias de maternidad','Ofrecer servicios de cuidado infantil accesibles y flexibles','Eliminar el derecho a lactancia','Prohibir el trabajo a tiempo parcial'], answer: 1 },
+    { id: 'mc119', question: 'Las regulaciones ambientales eficientes:', options: ['No tienen impacto en la inversión','Ayudan a proteger recursos y pueden incentivar tecnologías limpias','Son innecesarias para la competitividad','Siempre incrementan la informalidad'], answer: 1 },
+    { id: 'mc120', question: 'La atracción de talento extranjero calificado puede:', options: ['Reducir la productividad de las empresas locales','Complementar la fuerza laboral y fomentar la innovación','Incrementar la informalidad','Impedir el crecimiento económico'], answer: 1 },
+    { id: 'mc121', question: 'La mejora del sistema de pensiones en Chile busca:', options: ['Aumentar la incertidumbre sobre los ingresos futuros','Garantizar pensiones dignas y sostenibles','Reducir la tasa de ahorro','Eliminar la participación del sector privado'], answer: 1 },
+    { id: 'mc122', question: 'El documento recomienda promover la transición energética mediante:', options: ['Eliminar incentivos a las energías renovables','Fomentar la energía limpia y mejorar las redes de transmisión','Mantener la dependencia del carbón sin inversión','Restringir la competencia en el sector eléctrico'], answer: 1 },
+    { id: 'mc123', question: 'Una mayor participación de las pymes en exportaciones puede lograrse mediante:', options: ['Aumentar burocracia en aduanas','Reducir el acceso a financiamiento','Mejorar los programas de apoyo y simplificar trámites','Eliminar tratados comerciales'], answer: 2 },
+    { id: 'mc124', question: '¿Cuál de los siguientes no es un factor mencionado que limita el crecimiento en Chile?', options: ['Envejecimiento de la población','Baja inversión en innovación','Fuerte competencia laboral internacional','Regulación complicada'], answer: 2 },
+    { id: 'mc125', question: 'La integración regional y acuerdos comerciales pueden:', options: ['Restringir las exportaciones','Facilitar el acceso a nuevos mercados y aumentar la competitividad','Reducir la demanda de productos chilenos','Limitar la adopción de tecnología'], answer: 1 },
+    { id: 'mc126', question: 'Las políticas de apoyo a las startups y emprendimientos innovadores deben:', options: ['Aumentar trámites y costos','Proporcionar financiamiento y asesoría','Limitar la colaboración con universidades','Prohibir el uso de incubadoras'], answer: 1 },
+    { id: 'mc127', question: 'Para reducir la informalidad laboral se propone:', options: ['Eliminar la fiscalización','Simplificar la normativa laboral y ofrecer incentivos para la formalización','Incrementar multas sin apoyo','Reducir el salario mínimo'], answer: 1 },
+    { id: 'mc128', question: 'La estabilidad macroeconómica en Chile es importante para:', options: ['Aumentar la volatilidad en el tipo de cambio','Generar confianza en los inversionistas y consumidores','Reducir la competitividad','Desincentivar la inversión extranjera'], answer: 1 },
+    { id: 'mc129', question: 'El fortalecimiento de las instituciones reguladoras incluye:', options: ['Evitar la supervisión del mercado','Garantizar independencia y capacidad técnica','Nombrar reguladores por criterios partidistas','Reducir la transparencia'], answer: 1 },
+    { id: 'mc130', question: 'Una barrera a la inversión privada en Chile es:', options: ['Acceso rápido a permisos','Procesos lentos y permisos ambientales complicados','Regulación clara y estable','Mercados financieros profundos'], answer: 1 },
+    { id: 'mc131', question: 'El documento destaca que las políticas públicas deben estar basadas en:', options: ['Improvisación y prueba y error','Datos y evidencia rigurosa','Preferencias partidistas','Presión de grupos de interés'], answer: 1 },
+    { id: 'mc132', question: 'Las plataformas digitales de gobierno electrónico permiten:', options: ['Menor transparencia','Facilitar la realización de trámites y reducir costos','Evitar la participación ciudadana','Incrementar la corrupción'], answer: 1 },
+    { id: 'mc133', question: 'Las reformas estructurales en mercados laborales deben enfocarse en:', options: ['Reducir los derechos de los trabajadores','Crear condiciones flexibles y justas que incentiven la productividad','Aumentar la informalidad','Eliminar la negociación colectiva'], answer: 1 },
+    { id: 'mc134', question: 'Una política para mejorar la competitividad del sector exportador es:', options: ['Eliminar la logística portuaria','Reducir la burocracia en aduanas y mejorar infraestructura','Imponer aranceles a los insumos','Evitar la internacionalización de empresas'], answer: 1 },
+    { id: 'mc135', question: 'La innovación se ve favorecida por:', options: ['Mercados cerrados y poca competencia','Educación de calidad y acceso a capital de riesgo','Regulación excesiva y burocracia','Aislamiento internacional'], answer: 1 },
+    { id: 'mc136', question: '¿Cuál de los siguientes sectores se menciona como oportunidad de diversificación para Chile?', options: ['Servicios globales','Producción de petróleo','Industria armamentística','Agricultura de subsistencia'], answer: 0 },
+    { id: 'mc137', question: 'Un sistema de patentes sólido:', options: ['Desincentiva la innovación','Protege la propiedad intelectual y fomenta la inversión en I+D','No afecta el comportamiento de las empresas','Reduce la competencia en forma indebida'], answer: 1 },
+    { id: 'mc138', question: 'El documento sugiere que el desarrollo de capital humano incluye:', options: ['Reducir la educación técnica','Fomentar habilidades en ciencia, tecnología, ingeniería y matemáticas','Incrementar la deserción escolar','Evitar la formación continua'], answer: 1 },
+    { id: 'mc139', question: 'El aumento de la participación de adultos mayores en el empleo requiere:', options: ['Eliminación de incentivos laborales','Políticas que faciliten la flexibilidad y capacitación continua','Disminuir la edad de retiro a la mitad','Aumento automático de pensiones'], answer: 1 },
+    { id: 'mc140', question: 'Un mercado de capitales profundo y competitivo:', options: ['Permite el acceso a financiamiento de largo plazo','Reduce el acceso a financiamiento','Genera mayor informalidad','Incentiva la evasión'], answer: 0 },
+
+    // Documento 5: Board de Supervisores, traducción y notas del ICEG
+    { id: 'mc141', question: '¿En qué ciudad se encuentra la oficina administrativa del ICEG según el prefacio?', options: ['Lima','San Francisco','Madrid','Buenos Aires'], answer: 1 },
+    { id: 'mc142', question: 'El ICEG se estableció con el objetivo de:', options: ['Incrementar las ganancias de sus accionistas','Fortalecer las capacidades de instituciones indígenas y promover el debate de políticas','Reemplazar a organismos multilaterales','Vender servicios de consultoría privada'], answer: 1 },
+    { id: 'mc143', question: '¿Cuál de las siguientes series de publicaciones pertenece al ICEG?', options: ['Innovative Technology','Sector Studies','Astronomy Papers','Medical Reports'], answer: 1 },
+    { id: 'mc144', question: 'La Board of Overseers incluye representantes de:', options: ['Solo un país','Empresas multinacionales, organismos internacionales y diversas regiones','Exclusivamente de América Latina','Sectores militares'], answer: 1 },
+    { id: 'mc145', question: '¿Quiénes son los autores del estudio “Institutional obstacles to Latin American growth”?', options: ['Douglas North, Robert Fogel y Douglass Arrington','Silvio Borner, Aymo Brunetti y Beatrice Weder','John Maynard Keynes y Milton Friedman','Augusto Pinochet y Gabriel García Márquez'], answer: 1 },
+    { id: 'mc146', question: 'El ICEG promueve programas como:', options: ['Investigación, publicaciones y proyectos', 'Exclusivamente financiar campañas políticas', 'Regular mercados financieros', 'Eliminar regulaciones ambientales'], answer: 0 },
+    { id: 'mc147', question: '¿Cuál de los siguientes nombres aparece en la lista de la Board of Overseers?', options: ['Woo-Chong Kim','Elon Musk','Bill Gates','Angela Merkel'], answer: 0 },
+    { id: 'mc148', question: 'La Board of Overseers está presidida por:', options: ['Agustín Legorreta','V. Seyyid Abdullai','Pedro Pablo Kuczynski','No se menciona un presidente en el prefacio'], answer: 3 },
+    { id: 'mc149', question: 'El ICEG se describe como:', options: ['Una organización con fines de lucro','Una organización no lucrativa de alcance internacional','Una empresa estatal','Un organismo militar'], answer: 1 },
+    { id: 'mc150', question: 'El prefacio menciona que la sede del ICEG se encuentra en:', options: ['Panamá','Ciudad de México','San Francisco','Londres'], answer: 0 },
+    { id: 'mc151', question: 'Según la traducción, el ICEG organiza proyectos mediante:', options: ['Una red de centros en muchos países','Solo sus oficinas centrales','Contratos con un único país','Asociaciones con empresas privadas únicamente'], answer: 0 },
+    { id: 'mc152', question: 'La traducción única indica que el ICEG publica:', options: ['Una sola serie de libros de ficción','Cinco series de estudios, entre ellas Country Studies y Working Papers','Solo documentos legales','Revistas médicas'], answer: 1 },
+    { id: 'mc153', question: 'Entre los países representados en la Board of Overseers se encuentran:', options: ['Estados Unidos, Corea, Austria, Kuwait','Solo Estados Unidos','China y Japón únicamente','Uruguay y Paraguay exclusivamente'], answer: 0 },
+    { id: 'mc154', question: 'El prefacio sugiere que el ICEG se asocia con:', options: ['El Instituto de Estudios Contemporáneos','Ministerios de Defensa','Partidos políticos','Agencias de marketing'], answer: 0 },
+    { id: 'mc155', question: '¿Qué objetivo tiene la organización de seminarios y conferencias por parte del ICEG?', options: ['Recaudar fondos únicamente','Enriquecer el debate público sobre políticas de desarrollo','Subvencionar empresas transnacionales','Promover intereses de conglomerados'], answer: 1 },
+    { id: 'mc156', question: 'La traducción única informa que el ICEG cuenta con oficinas en:', options: ['Solo San Francisco y Londres','Múltiples países a través de su red de centros','Únicamente en Panamá','Solo en Washington D.C.'], answer: 1 },
+    { id: 'mc157', question: 'El material traducido al español fue:', options: ['Preparado sin autorización','Realizado con el permiso del ICEG y los autores','Una copia exacta del original sin cambios','Una traducción automática no revisada'], answer: 1 },
+    { id: 'mc158', question: 'El ICEG colabora principalmente con:', options: ['Gobiernos y centros de investigación','Clubes deportivos','Universidades de música','Empresas de entretenimiento'], answer: 0 },
+    { id: 'mc159', question: 'En la lista de la Board of Overseers aparece:', options: ['Jorge Mejía Salazar','Jeff Bezos','Cristina Fernández','Yuval Harari'], answer: 0 },
+    { id: 'mc160', question: 'El ICEG tiene la finalidad de:', options: ['Apoyar el crecimiento y desarrollo económico a través de programas de investigación y asistencia','Crear monopolios estatales en todos los países','Incrementar la deuda pública de los países','Financiar exclusivamente proyectos de infraestructura'], answer: 0 },
+
+    // Preguntas extra sobre economía y sociedad (para completar hasta 300)
+    { id: 'mc161', question: '¿Cuál de los siguientes factores aumenta la productividad laboral?', options: ['Reducción de la educación','Aumento en el uso de tecnologías avanzadas','Alta rotación laboral','Retraso en la capacitación'], answer: 1 },
+    { id: 'mc162', question: 'La desigualdad de ingresos puede reducirse mediante:', options: ['Impuestos regresivos','Programas de transferencia y políticas redistributivas','Reducción de la educación pública','Incremento del desempleo'], answer: 1 },
+    { id: 'mc163', question: 'La economía circular se basa en:', options: ['Producción lineal de usar y desechar','Reciclaje, reutilización y reducción de residuos','Maximización de los combustibles fósiles','Destrucción sistemática de recursos'], answer: 1 },
+    { id: 'mc164', question: 'La externalidad negativa de la contaminación se corrige mejor con:', options: ['Subsidiar la actividad contaminante','Imponer impuestos al contaminante y regulaciones','Incentivar la producción de residuos','Ignorar los efectos en terceros'], answer: 1 },
+    { id: 'mc165', question: 'Un impuesto progresivo es aquel donde:', options: ['La tasa disminuye al aumentar el ingreso','La tasa se mantiene fija para todos','La tasa aumenta al aumentar el ingreso','No se aplica a los ricos'], answer: 2 },
+    { id: 'mc166', question: 'El crecimiento inclusivo procura:', options: ['Maximizar el PIB sin importar la distribución','Generar riqueza para una minoría','Mejorar el bienestar de toda la población y reducir la desigualdad','Limitar el acceso a la educación'], answer: 2 },
+    { id: 'mc167', question: 'La tasa de desempleo estructural se debe a:', options: ['Choques temporales en la demanda','Cambios en la estructura económica y desajustes de habilidades','Políticas monetarias expansivas','Aumento de la inversión extranjera'], answer: 1 },
+    { id: 'mc168', question: 'La política de competencia tiene como objetivo:', options: ['Proteger a las empresas dominantes','Garantizar precios justos y evitar prácticas anticompetitivas','Incrementar los monopolios','Favorecer acuerdos colusorios'], answer: 1 },
+    { id: 'mc169', question: 'La discriminación laboral por género:', options: ['No afecta la economía','Reduce la eficiencia y el potencial productivo','Es un fenómeno exclusivamente rural','Aumenta el ingreso per cápita'], answer: 1 },
+    { id: 'mc170', question: 'Las microfinanzas se diseñaron para:', options: ['Financiar grandes empresas','Proporcionar servicios financieros a emprendedores de bajos recursos','Reemplazar la banca tradicional para corporaciones','Eliminar los sistemas de seguros'], answer: 1 },
+    { id: 'mc171', question: 'El gasto en I+D en los países desarrollados suele ser:', options: ['Inexistente','Bajo como porcentaje del PIB','Relativamente alto y fundamental para la innovación','Inútil para la competitividad'], answer: 2 },
+    { id: 'mc172', question: 'La elasticidad ingreso de la demanda de un bien de lujo es:', options: ['Menor que 0','Cercana a 0','Mayor que 1','Siempre negativa'], answer: 2 },
+    { id: 'mc173', question: 'Una empresa social tiene como principal objetivo:', options: ['Maximizar beneficios para accionistas','Resolver problemas sociales y ambientales a través de modelos de negocio sostenibles','Evitar la rentabilidad','Romper las reglas del mercado'], answer: 1 },
+    { id: 'mc174', question: 'El dumping comercial consiste en:', options: ['Vender un producto en el extranjero a un precio menor que el costo de producción','Subsidios a la producción nacional','Imponer aranceles a bienes importados','Donar productos a países pobres'], answer: 0 },
+    { id: 'mc175', question: 'La política fiscal contra cíclica implica:', options: ['Reducir el gasto durante recesiones','Aumentar impuestos durante crisis','Incrementar el gasto público y reducir impuestos en recesión','Eliminar la intervención estatal'], answer: 2 },
+    { id: 'mc176', question: '¿Qué indica el coeficiente de correlación en estadística?', options: ['La causalidad entre dos variables','La relación lineal entre dos variables','El promedio aritmético','La varianza de una muestra'], answer: 1 },
+    { id: 'mc177', question: 'La inflación de demanda se produce cuando:', options: ['Aumentan los costos de producción','La demanda agregada supera la capacidad productiva','Caen los salarios reales','Se mantiene la oferta monetaria estable'], answer: 1 },
+    { id: 'mc178', question: '¿Qué es un oligopolio?', options: ['Un mercado con un solo vendedor','Un mercado con muchos vendedores y productos diferenciados','Un mercado dominado por unas pocas empresas interdependientes','Un mercado de competencia perfecta'], answer: 2 },
+    { id: 'mc179', question: 'La política de sustitución de importaciones busca:', options: ['Promover la producción local mediante barreras comerciales','Reducir la intervención estatal en la economía','Incentivar la dependencia de importaciones','Eliminar toda regulación'], answer: 0 },
+    { id: 'mc180', question: 'La productividad total de los factores (PTF) se mide como:', options: ['La suma de capital y trabajo','La porción del crecimiento no explicada por aumento de insumos','El número de horas trabajadas','La cantidad de capital físico'], answer: 1 },
+    { id: 'mc181', question: 'La tasa de interés real negativa ocurre cuando:', options: ['La inflación es mayor que la tasa nominal','La tasa nominal es mayor que la inflación','No existe la inflación','Los precios son constantes'], answer: 0 },
+    { id: 'mc182', question: 'La convergencia económica entre países ocurre cuando:', options: ['Los países pobres crecen más rápido que los ricos y reducen la brecha de ingresos','Los países ricos crecen más rápido que los pobres','La desigualdad global aumenta','Los países no comercian entre sí'], answer: 0 },
+    { id: 'mc183', question: '¿Qué efecto tiene la depreciación del tipo de cambio real sobre el sector exportador?', options: ['Reduce la competitividad de las exportaciones','Aumenta la competitividad de las exportaciones','No tiene ningún efecto','Genera deflación'], answer: 1 },
+    { id: 'mc184', question: 'La productividad marginal decreciente implica que:', options: ['Cada unidad adicional de insumo aporta siempre la misma producción','A partir de cierto punto, cada unidad adicional de insumo aporta menos producción que la anterior','La producción total disminuye al aumentar insumos','No existe relación entre insumos y producto'], answer: 1 },
+    { id: 'mc185', question: 'El sistema bancario cumple principalmente la función de:', options: ['Acumular reservas sin prestar','Intermediar entre ahorristas e inversionistas','Regular la política monetaria','Recaudar impuestos'], answer: 1 },
+    { id: 'mc186', question: 'En teoría de juegos, un equilibrio de Nash ocurre cuando:', options: ['Todos los jugadores cooperan voluntariamente','Ningún jugador puede mejorar su resultado cambiando unilateralmente su estrategia','El resultado es siempre óptimo socialmente','Las estrategias se eligen al azar'], answer: 1 },
+    { id: 'mc187', question: 'La economía del bienestar analiza:', options: ['Los niveles de ingresos únicamente','Cómo se distribuyen los recursos y el bienestar en la sociedad','La política monetaria exclusivamente','Los impuestos sin considerar equidad'], answer: 1 },
+    { id: 'mc188', question: '¿Cuál de los siguientes factores impulsa el crecimiento a largo plazo según el modelo neoclásico?', options: ['Aumento en la utilización de capital y trabajo solamente','Progreso tecnológico exógeno','Estrategias de marketing','Incremento de los gastos de consumo'], answer: 1 },
+    { id: 'mc189', question: 'La economía informal se caracteriza por:', options: ['Pagar impuestos según la ley','Evitar la regulación y la tributación','Estar plenamente integrada en estadísticas oficiales','Ser el sector de mayor productividad'], answer: 1 },
+    { id: 'mc190', question: 'Las remesas enviadas por migrantes:', options: ['Reducen el ingreso de los países receptores','No tienen impacto en el desarrollo','Suelen mejorar la calidad de vida de las familias receptoras','Siempre se gastan en bienes de lujo'], answer: 2 },
+    { id: 'mc191', question: '¿Cuál es el objetivo de la política macroprudencial?', options: ['Promover la inflación','Estabilizar el sistema financiero y prevenir crisis','Maximizar la desigualdad','Eliminar la banca'], answer: 1 },
+    { id: 'mc192', question: 'Una tasa de desempleo muy baja puede señalar:', options: ['Pleno empleo y presiones inflacionarias','Recesión económica','Déficit en la balanza comercial','Poca demanda agregada'], answer: 0 },
+    { id: 'mc193', question: 'En la teoría de la elección pública, los políticos:', options: ['Siempre actúan para el bienestar general','Pueden tener incentivos propios que afectan sus decisiones','No responden a los electores','Son neutros frente a grupos de presión'], answer: 1 },
+    { id: 'mc194', question: 'La política industrial tiene como objetivo:', options: ['Fomentar sectores estratégicos y promover la diversificación','Eliminar la intervención estatal en la economía','Reducir la competitividad','Ignorar la innovación'], answer: 0 },
+    { id: 'mc195', question: 'La pobreza multidimensional incluye factores como:', options: ['Sólo el ingreso','Salud, educación y vivienda','La cantidad de remesas recibidas','El número de impuestos pagados'], answer: 1 },
+    { id: 'mc196', question: 'El capital de riesgo (venture capital) se destina principalmente a:', options: ['Empresas en etapas iniciales con alto potencial de crecimiento','Empresas consolidadas con bajo riesgo','Financiar bonos del Estado','Gastos personales de los inversionistas'], answer: 0 },
+    { id: 'mc197', question: 'La teoría de la utilidad marginal decreciente afirma que:', options: ['Cada unidad adicional de un bien genera más utilidad que la anterior','La utilidad marginal se mantiene constante','La utilidad marginal disminuye a medida que aumenta el consumo','No existe relación entre utilidad y consumo'], answer: 2 },
+    { id: 'mc198', question: 'La economía compartida (sharing economy) se basa en:', options: ['Propiedad individual rígida','Compartir recursos infrautilizados mediante plataformas digitales','Eliminar transacciones de mercado','Restricciones estrictas a la competencia'], answer: 1 },
+    { id: 'mc199', question: 'La balanza de pagos registra:', options: ['Sólo las exportaciones de bienes','El conjunto de transacciones económicas de un país con el resto del mundo','Los movimientos de la tasa de interés','La inversión en bonos internos'], answer: 1 },
+    { id: 'mc200', question: 'La teoría de la ventaja comparativa fue desarrollada por:', options: ['Adam Smith','David Ricardo','John Maynard Keynes','Joseph Stiglitz'], answer: 1 },
+
+    // Seguimos hasta completar 300 preguntas de selección múltiple
+{ id: 'mc201', question: 'El dinero fiduciario tiene valor porque:', options: ['Está respaldado por oro','Es aceptado por acuerdo social y decretos gubernamentales','Contiene metales preciosos','Tiene un valor intrínseco en uso'], answer: 1 },
+    { id: 'mc202', question: 'La deflación es peligrosa para la economía porque:', options: ['Aumenta el consumo y la inversión','Genera expectativas de precios crecientes','Puede causar retrasos en el gasto y reducir el crecimiento','No afecta al desempleo'], answer: 2 },
+    { id: 'mc203', question: '¿Qué es la trampa de pobreza?', options: ['Un incentivo para ahorrar','Cuando la falta de ingresos impide invertir en educación y salud, perpetuando la pobreza','Un subsidio gubernamental','Una herramienta de política monetaria'], answer: 1 },
+    { id: 'mc204', question: 'Una estructura impositiva regresiva implica que:', options: ['Los ricos pagan más impuestos proporcionalmente','Los pobres pagan una mayor proporción de su ingreso en impuestos','Todos pagan la misma proporción de impuestos','Nadie paga impuestos'], answer: 1 },
+    { id: 'mc205', question: '¿Cuál de las siguientes medidas puede fomentar la innovación en un país?', options: ['Reducir la inversión en educación','Incrementar las barreras a la entrada','Otorgar subsidios a I+D y fortalecer derechos de propiedad intelectual','Eliminar los incentivos fiscales a emprendedores'], answer: 2 },
+    { id: 'mc206', question: 'El modelo IS-LM explica la interacción entre:', options: ['Mercado laboral y comercio exterior','Mercado de bienes y mercado de dinero','Mercado de capitales y mercado laboral','Oferta agregada y demanda agregada'], answer: 1 },
+    { id: 'mc207', question: 'La política de tipos de cambio fijos implica que:', options: ['La autoridad monetaria permite que el tipo de cambio fluctúe libremente','El banco central interviene para mantener el tipo de cambio en un nivel determinado','No se realizan transacciones internacionales','El tipo de cambio no influye en la economía'], answer: 1 },
+    { id: 'mc208', question: 'El efecto crowding out (desplazamiento) sugiere que:', options: ['El gasto público reduce la inversión privada al subir las tasas de interés','El gasto público estimula la inversión privada','La inversión privada es independiente del gasto público','Las tasas de interés no influyen en la inversión'], answer: 0 },
+    { id: 'mc209', question: 'La elasticidad cruzada de la demanda entre dos bienes complementarios es:', options: ['Positiva','Negativa','Cero','Imposible de calcular'], answer: 1 },
+    { id: 'mc210', question: 'El capital humano incluye:', options: ['Salarios actuales de los trabajadores','Educación, salud y habilidades de los individuos','Maquinaria y equipo','Inventarios de materias primas'], answer: 1 },
+    { id: 'mc211', question: '¿Qué caracteriza a un bien Giffen?', options: ['La demanda aumenta cuando el precio baja','La demanda aumenta a pesar de que el precio aumenta','La demanda disminuye cuando el precio aumenta','No responde a cambios de precio'], answer: 1 },
+    { id: 'mc212', question: 'La tasa natural de crecimiento de la economía depende de:', options: ['Avances tecnológicos y crecimiento demográfico','Únicamente del gasto público','La inflación','La tasa de interés nominal'], answer: 0 },
+    { id: 'mc213', question: 'El principio de equidad horizontal en tributación establece que:', options: ['Las personas con igual capacidad económica deben pagar impuestos similares','Los ricos deben pagar menos impuestos','Los impuestos deben ser proporcionales al consumo','El sistema debe ser regresivo'], answer: 0 },
+    { id: 'mc214', question: 'La economía del comportamiento sugiere que:', options: ['Los individuos siempre maximizan su utilidad','Las decisiones económicas pueden estar influidas por sesgos cognitivos','No existen fallas de mercado','Los mercados siempre son eficientes'], answer: 1 },
+    { id: 'mc215', question: 'El modelo de crecimiento endógeno se diferencia del modelo de Solow porque:', options: ['No considera el capital humano','Supone que el crecimiento no depende del progreso tecnológico','Incorpora variables como la educación y la innovación de forma que permiten crecimiento sostenido','Niega la existencia de ahorro'], answer: 2 },
+    { id: 'mc216', question: 'El desempleo friccional se refiere a:', options: ['La falta de trabajadores calificados','El tiempo necesario para encontrar un nuevo empleo cuando se cambia de trabajo','Desempleo causado por recesiones','Desempleo causado por salarios mínimos altos'], answer: 1 },
+    { id: 'mc217', question: 'El coeficiente de Gini es cero cuando:', options: ['Hay máxima desigualdad','La distribución del ingreso es perfectamente equitativa','La economía se encuentra en recesión','Los impuestos son progresivos'], answer: 1 },
+    { id: 'mc218', question: 'El seguro de desempleo tiene como objetivo:', options: ['Aumentar la oferta de trabajo','Brindar protección temporal de ingresos a quienes pierden su empleo','Fomentar la informalidad','Eliminar la necesidad de buscar trabajo'], answer: 1 },
+    { id: 'mc219', question: 'La política de competencia prohíbe:', options: ['La competencia leal','Las prácticas de colusión y abuso de posición dominante','La innovación','La cooperación empresarial'], answer: 1 },
+    { id: 'mc220', question: 'Las reformas educativas deben abordar:', options: ['La mejora de la calidad docente y actualización de contenidos','Eliminación de evaluaciones','Rechazo de nuevas metodologías','Desvinculación con el mercado laboral'], answer: 0 },
+    { id: 'mc221', question: 'Una política para enfrentar el cambio climático es:', options: ['Subsidiar el uso de combustibles fósiles','Promover energías renovables y eficiencia energética','Impulsar la deforestación','Ignorar los acuerdos internacionales'], answer: 1 },
+    { id: 'mc222', question: 'El efecto multiplicador del gasto público se reduce cuando:', options: ['Se ahorra parte del ingreso adicional','La propensión marginal a consumir es alta','No hay impuestos','No existe desempleo'], answer: 0 },
+    { id: 'mc223', question: 'La tasa de participación laboral indica:', options: ['El porcentaje de la población en edad de trabajar que está empleada o buscando empleo','La proporción de mujeres en el mercado laboral','El número de empresas en un país','El grado de informalidad'], answer: 0 },
+    { id: 'mc224', question: '¿Qué es una externalidad positiva?', options: ['Un beneficio que recae en terceros no involucrados en una transacción','Un coste que afecta a terceros','El precio que paga el consumidor final','Un subsidio gubernamental'], answer: 0 },
+    { id: 'mc225', question: 'La inversión en capital físico se refiere a:', options: ['Gasto en ocio','Compra de maquinaria, edificios y tecnología','Gastos en educación y salud','Consumo de bienes durables'], answer: 1 },
+    { id: 'mc226', question: 'La ley de rendimientos decrecientes se aplica cuando:', options: ['La producción total aumenta indefinidamente','La producción marginal comienza a disminuir al añadir más unidades de un factor, manteniendo los demás constantes','La productividad laboral aumenta al aumentar la mano de obra','La elasticidad de sustitución es infinita'], answer: 1 },
+    { id: 'mc227', question: 'El crecimiento económico sostenible requiere:', options: ['Agotamiento de recursos naturales','Balancear el crecimiento con la protección ambiental y la equidad social','Evitar políticas ambientales','Reducir la inversión en I+D'], answer: 1 },
+    { id: 'mc228', question: '¿Qué función desempeñan las auditorías superiores en el sector público?', options: ['Aprobar presupuestos','Controlar el uso de recursos públicos y promover la rendición de cuentas','Emitir política monetaria','Arbitrar en conflictos laborales'], answer: 1 },
+    { id: 'mc229', question: 'La tasa de interés nominal se compone de:', options: ['Tasa real más inflación esperada','Tasa real menos inflación esperada','Tasa real dividida por inflación','Inflación esperada menos tasa real'], answer: 0 },
+    { id: 'mc230', question: 'La economía informal:', options: ['Requiere registro formal y pago de impuestos','Engloba actividades legales e ilegales no registradas','Siempre es ilegal','Es inexistente en los países desarrollados'], answer: 1 },
+    { id: 'mc231', question: 'La segmentación de mercados permite a las empresas:', options: ['Tratar a todos los consumidores por igual','Aplicar precios diferenciados según grupos de consumidores','Reducir las ventas','Eliminar la competencia'], answer: 1 },
+    { id: 'mc232', question: 'El índice Big Mac se utiliza como aproximación para medir:', options: ['La desigualdad salarial','El nivel de desarrollo educativo','La paridad de poder adquisitivo entre monedas','La productividad agrícola'], answer: 2 },
+    { id: 'mc233', question: 'La inversión directa extranjera (IDE) se diferencia de la inversión de cartera porque:', options: ['Involucra participación activa y control en la empresa receptora','Se limita a la compra de bonos y acciones sin control','No genera transferencia tecnológica','No influye en el empleo'], answer: 0 },
+    { id: 'mc234', question: 'Una barrera arancelaria es:', options: ['Un impuesto a la importación que encarece los bienes importados','Una cuota que restringe la cantidad que puede importarse','Una norma técnica de calidad','Un subsidio a la exportación'], answer: 0 },
+    { id: 'mc235', question: 'El tipo de cambio nominal es:', options: ['El precio de una moneda en términos de otra','El valor de los bienes nacionales','La cantidad de dinero en circulación','La tasa de interés anual'], answer: 0 },
+    { id: 'mc236', question: '¿Qué son los bonos verdes?', options: ['Bonos emitidos por gobiernos inestables','Instrumentos de deuda destinados a financiar proyectos con beneficios ambientales','Obligaciones con alto riesgo de default','Certificados de acciones en bolsa'], answer: 1 },
+    { id: 'mc237', question: 'La curva IS se desplaza a la derecha cuando:', options: ['Aumenta la tasa de interés','Se incrementa la confianza del consumidor y la inversión','Disminuye el gasto público','La política monetaria se vuelve restrictiva'], answer: 1 },
+    { id: 'mc238', question: 'El crowding in (desplazamiento positivo) ocurre cuando:', options: ['El gasto público atrae inversión privada','El gasto público desincentiva la inversión privada','No existe relación entre gasto público e inversión','El tipo de cambio real se aprecia'], answer: 0 },
+    { id: 'mc239', question: 'Las políticas de austeridad se caracterizan por:', options: ['Aumento del gasto público','Reducción del gasto y aumento de impuestos para reducir el déficit','Mantener los déficits estructurales','Promover el empleo mediante gasto deficitario'], answer: 1 },
+    { id: 'mc240', question: '¿Qué es un fondo soberano de inversión?', options: ['Un fondo privado que invierte exclusivamente en acciones nacionales','Un fondo estatal que invierte los excedentes fiscales o de recursos naturales','Un fondo con fines sociales exclusivos','Una cuenta bancaria común'], answer: 1 },
+    { id: 'mc241', question: 'El principio de subsidiariedad sugiere que:', options: ['Las decisiones deben ser tomadas por el nivel más centralizado del gobierno','La actividad gubernamental debe ser asumida por el nivel más cercano capaz de efectuarla','El gobierno no debe proveer bienes públicos','El sector privado debe gestionar todo'], answer: 1 },
+    { id: 'mc242', question: '¿Qué indica un coeficiente de Gini mayor a 0,5?', options: ['Alta igualdad en la distribución del ingreso','Desigualdad moderada','Alta desigualdad en la distribución del ingreso','Distribución perfecta'], answer: 2 },
+    { id: 'mc243', question: 'La diversificación de inversiones es una estrategia para:', options: ['Aumentar el riesgo','Reducir el riesgo mediante la distribución de recursos en diferentes activos','Evitar la ganancia','Eliminar la competencia'], answer: 1 },
+    { id: 'mc244', question: 'La microeconomía estudia:', options: ['El funcionamiento agregado de la economía','El comportamiento de agentes individuales y mercados específicos','Las políticas gubernamentales únicamente','La macroeconomía'], answer: 1 },
+    { id: 'mc245', question: '¿Qué es un bien normal?', options: ['Aquel cuya demanda disminuye al aumentar el ingreso','Aquel cuya demanda aumenta al aumentar el ingreso','Aquel cuya demanda no depende del ingreso','Un bien inferior'], answer: 1 },
+    { id: 'mc246', question: '¿Cuál es el principal objetivo de la política monetaria?', options: ['Controlar la inflación y estabilizar la moneda','Financiar el déficit fiscal directamente','Regular el comercio exterior','Determinar la política fiscal'], answer: 0 },
+    { id: 'mc247', question: 'El efecto sustitución ocurre cuando:', options: ['El consumidor cambia de un bien a otro debido a un cambio relativo en los precios','La cantidad demandada no cambia con el precio','Los bienes complementarios aumentan de precio','La curva de demanda es perfectamente elástica'], answer: 0 },
+    { id: 'mc248', question: '¿Qué mide la elasticidad precio de la oferta?', options: ['El grado de respuesta de la cantidad ofrecida a un cambio en el precio','El cambio en la oferta cuando cambia la demanda','La sensibilidad de la demanda ante cambios en el ingreso','La velocidad de ajuste del mercado'], answer: 0 },
+    { id: 'mc249', question: 'La teoría de juegos aplicaba a la economía analiza:', options: ['Cómo cooperan y compiten los agentes en situaciones estratégicas','La producción agrícola','La política monetaria','Las finanzas públicas exclusivamente'], answer: 0 },
+    { id: 'mc250', question: '¿Cuál es la diferencia entre inflación y deflación?', options: ['Ambas son aumentos de precios','La inflación es el aumento general de precios y la deflación la caída general de precios','Ambas son caídas de precios','La deflación es causada por la inflación'], answer: 1 },
+    { id: 'mc251', question: 'El monopolio bilateral se refiere a:', options: ['Un mercado con dos vendedores','Un mercado con un comprador y un vendedor con poder de mercado','Un mercado con múltiples compradores','Un mercado de competencia perfecta'], answer: 1 },
+    { id: 'mc252', question: '¿Qué es el desempleo cíclico?', options: ['Desempleo causado por cambios estacionales','Desempleo causado por recesiones económicas','Desempleo causado por falta de habilidades','Desempleo voluntario'], answer: 1 },
+    { id: 'mc253', question: 'El producto interno bruto (PIB) real se calcula ajustando el PIB nominal por:', options: ['La población','Los precios de un año base','La tasa de desempleo','El nivel de exportaciones'], answer: 1 },
+    { id: 'mc254', question: 'Una política comercial proteccionista incluye:', options: ['Abolición de aranceles','Subsidios a importaciones','Imposición de barreras arancelarias y no arancelarias','Promoción de la liberalización'], answer: 2 },
+    { id: 'mc255', question: 'El efecto de las expectativas adaptativas en la inflación significa que:', options: ['Los agentes forman expectativas basándose en eventos presentes y pasados','Las expectativas se ajustan inmediatamente a la información nueva','Las expectativas no se forman','La inflación es determinada por la oferta monetaria únicamente'], answer: 0 },
+    { id: 'mc256', question: 'La economía de escala surge cuando:', options: ['Los costos medios aumentan al aumentar la producción','Los costos medios disminuyen al aumentar la producción','La producción no afecta los costos','Los costos marginales son siempre constantes'], answer: 1 },
+    { id: 'mc257', question: '¿Cuál de las siguientes no es una fuente de financiamiento externo?', options: ['Ahorro interno','Créditos bancarios','Emisión de bonos','Inversión directa extranjera'], answer: 0 },
+    { id: 'mc258', question: 'La tasa de cambio efectiva real se calcula considerando:', options: ['El tipo de cambio nominal frente a una sola moneda','Una cesta de monedas ponderada por el comercio y ajustada por inflación','El tipo de cambio paralelo','El tipo de cambio del mercado negro'], answer: 1 },
+    { id: 'mc259', question: 'Una subasta holandesa se caracteriza por:', options: ['Los postores ofrecen precios crecientes hasta que solo quede uno','El vendedor comienza con un precio alto y lo reduce hasta que alguien acepta','Todos los postores presentan ofertas secretas','Los precios son fijados por el gobierno'], answer: 1 },
+    { id: 'mc260', question: 'La propensión marginal al ahorro indica:', options: ['Cuánto del ingreso adicional se destina a consumo','Cuánto del ingreso adicional se destina al ahorro','La proporción de ingresos totales que se ahorra','El porcentaje de impuestos pagados'], answer: 1 },
+    { id: 'mc261', question: 'La política fiscal neutral es aquella que:', options: ['No busca estimular ni contraer la economía','Aumenta la deuda pública','Reduce la inversión','Incrementa la inflación'], answer: 0 },
+    { id: 'mc262', question: '¿Qué son las remesas?', options: ['Transferencias de fondos de trabajadores en el exterior a sus familias en el país de origen','Pagos de impuestos a la renta','Intereses de la deuda externa','Capital invertido por bancos'], answer: 0 },
+    { id: 'mc263', question: 'En un mercado de competencia monopolística:', options: ['Las empresas venden productos homogéneos','Hay pocas empresas y productos homogéneos','Existen muchas empresas y productos diferenciados','Un único vendedor domina el mercado'], answer: 2 },
+    { id: 'mc264', question: 'La política económica contra cíclica en tiempos de recesión incluye:', options: ['Aumentar impuestos y reducir gasto','Reducir impuestos y aumentar gasto público','Eliminar la política fiscal','Incrementar tasas de interés'], answer: 1 },
+    { id: 'mc265', question: 'El método de inflación objetivo (inflation targeting) consiste en:', options: ['Mantener la inflación a cero','Que el banco central se comprometa con un rango de inflación y use la política monetaria para alcanzarlo','Ajustar la política fiscal para alcanzar la inflación deseada','Prohibir el uso de políticas monetarias'], answer: 1 },
+    { id: 'mc266', question: 'La curva de Lorenz representa:', options: ['La relación entre la riqueza y la edad','La distribución acumulada del ingreso o riqueza entre la población','La tasa de crecimiento del PIB','El nivel de ahorro'], answer: 1 },
+    { id: 'mc267', question: 'Los bienes Veblen son aquellos cuya demanda:', options: ['Aumenta con la reducción del precio','Disminuye con la subida del precio','Aumenta a medida que el precio aumenta, porque funcionan como símbolos de estatus','No se ve afectada por el precio'], answer: 2 },
+    { id: 'mc268', question: 'La política de libre competencia busca evitar:', options: ['Prácticas anticompetitivas y abuso de posición dominante','Entrada de nuevos competidores','Producción eficiente','Servicios de calidad'], answer: 0 },
+    { id: 'mc269', question: 'Una de las funciones del banco central es:', options: ['Administrar la política fiscal','Mantener la estabilidad de precios y la estabilidad financiera','Recaudar impuestos','Construir carreteras'], answer: 1 },
+    { id: 'mc270', question: 'La teoría del ciclo económico real afirma que las fluctuaciones son causadas por:', options: ['Política monetaria','Shocks tecnológicos y cambios en la productividad','Expectativas racionales erróneas únicamente','Corruptelas gubernamentales'], answer: 1 },
+    { id: 'mc271', question: 'Un impuesto Pigouviano se utiliza para:', options: ['Gravar bienes de primera necesidad','Internalizar externalidades negativas','Promover la inflación','Subsidiar a sectores ineficientes'], answer: 1 },
+    { id: 'mc272', question: 'La diversificación de exportaciones ayuda a:', options: ['Reducir la vulnerabilidad a shocks externos','Aumentar la dependencia de un solo mercado','Eliminar la competitividad','Incrementar la volatilidad económica'], answer: 0 },
+    { id: 'mc273', question: 'El impuesto al valor agregado (IVA) se aplica generalmente a:', options: ['Ingresos de las empresas','Consumo final de bienes y servicios','Importaciones exclusivamente','Capital físico'], answer: 1 },
+    { id: 'mc274', question: 'Una revaluación de la moneda local afecta a las exportaciones porque:', options: ['Las hace más caras para compradores extranjeros','Las hace más baratas','No tiene efecto','Reduce la producción'], answer: 0 },
+    { id: 'mc275', question: 'La curva de Phillips de corto plazo muestra una relación entre:', options: ['Inflación y desempleo','PIB y consumo','Ahorro e inversión','Tipo de cambio y inflación'], answer: 0 },
+    { id: 'mc276', question: 'La política de competencia leal es clave para:', options: ['Permitir monopolios naturales sin regulación','Fomentar innovación y proteger a consumidores','Incrementar la corrupción','Reducir la eficiencia productiva'], answer: 1 },
+    { id: 'mc277', question: 'Los tratados de libre comercio suelen:', options: ['Eliminar las barreras comerciales y facilitar el comercio','Imponer aranceles en ambos sentidos','Reducir el volumen de comercio','Limitar la inversión extranjera'], answer: 0 },
+    { id: 'mc278', question: 'El modelo de oferta y demanda establece que:', options: ['Los precios no influyen en las cantidades ofertadas y demandadas','Los precios se ajustan para equilibrar la cantidad ofrecida y demandada','La oferta siempre excede la demanda','La demanda siempre excede la oferta'], answer: 1 },
+    { id: 'mc279', question: 'El régimen cambiario flotante permite que:', options: ['El tipo de cambio se fije por decreto','La oferta y la demanda en el mercado determinen el tipo de cambio','El tipo de cambio no fluctúe','Los aranceles se impongan automáticamente'], answer: 1 },
+    { id: 'mc280', question: 'El déficit primario se calcula como:', options: ['La diferencia entre ingresos y gastos incluyendo intereses','La diferencia entre ingresos y gastos excluyendo intereses','La suma de ingresos y gastos','Los pagos de intereses de la deuda'], answer: 1 },
+    { id: 'mc281', question: 'La tasa de interés neutral es aquella que:', options: ['Equivale a cero','Aumenta la inflación','No acelera ni frena la economía','Disminuye el PIB'], answer: 2 },
+    { id: 'mc282', question: '¿Qué es un cártel?', options: ['Una asociación de productores que acuerdan limitar la competencia para subir precios','Una forma de competencia perfecta','Una política económica','Un gobierno autoritario'], answer: 0 },
+    { id: 'mc283', question: 'El déficit comercial ocurre cuando:', options: ['Las exportaciones superan a las importaciones','Las importaciones superan a las exportaciones','La balanza comercial está equilibrada','No se comercia internacionalmente'], answer: 1 },
+    { id: 'mc284', question: 'En la economía del comportamiento, el sesgo de confirmación consiste en:', options: ['Buscar información que contradiga nuestras creencias','Buscar información que confirma nuestras creencias y descartar la contraria','No formar expectativas','Ser totalmente racional'], answer: 1 },
+    { id: 'mc285', question: 'La política arancelaria tiene como objetivo principal:', options: ['Regular el comercio exterior y proteger industrias nacionales','Estimular las importaciones','Eliminar la producción interna','Incrementar la demanda extranjera'], answer: 0 },
+    { id: 'mc286', question: 'El costo de oportunidad de estudiar una maestría es:', options: ['El dinero que se pagará en matrícula','El valor de la mejor alternativa que se sacrifica, como trabajar a tiempo completo','No existe costo de oportunidad','Solo la satisfacción personal'], answer: 1 },
+    { id: 'mc287', question: 'La globalización económica se caracteriza por:', options: ['Reducción de los flujos de bienes, capital y personas entre países','Incremento de la integración económica, social y cultural entre países','Aislamiento comercial','Eliminación de inversiones extranjeras'], answer: 1 },
+    { id: 'mc288', question: '¿Qué es un impuesto ad valorem?', options: ['Un impuesto basado en el valor de los bienes o servicios','Un impuesto fijo por unidad','Un subsidio a la importación','Un impuesto sobre el valor agregado negativo'], answer: 0 },
+    { id: 'mc289', question: 'La teoría del portafolio de Markowitz se enfoca en:', options: ['Maximizar la rentabilidad sin considerar el riesgo','Minimizar la rentabilidad para evitar riesgo','Construir carteras eficientes que optimicen riesgo y retorno','Invertir en un solo activo'], answer: 2 },
+    { id: 'mc290', question: 'El efecto sustitución y el efecto ingreso son conceptos utilizados para analizar:', options: ['La elasticidad de la oferta','La demanda de bienes inferiores','Los cambios en la demanda provocados por variaciones de precios','La relación entre oferta y demanda'], answer: 2 },
+    { id: 'mc291', question: 'La economía ambiental estudia:', options: ['La producción de bienes agrícolas','El impacto de la actividad económica en el medio ambiente y políticas para mitigar daños','La política exterior','Los efectos de la música en el consumo'], answer: 1 },
+    { id: 'mc292', question: '¿Qué rol desempeña la OMC (Organización Mundial del Comercio)?', options: ['Supervisar las reglas del comercio internacional y resolver disputas comerciales','Emitir políticas fiscales para países miembros','Mantener la paz mundial','Controlar el tipo de cambio de los países'], answer: 0 },
+    { id: 'mc293', question: 'La curva de indiferencia representa:', options: ['Combinaciones de bienes que brindan el mismo nivel de utilidad al consumidor','El costo de producción','La oferta de trabajo','El ingreso total'], answer: 0 },
+    { id: 'mc294', question: 'La política de tipo de cambio dual implica:', options: ['Un único tipo de cambio para todas las transacciones','Dos tipos de cambio diferentes, uno para transacciones corrientes y otro para capital','La flotación libre del tipo de cambio','La intervención directa en el mercado laboral'], answer: 1 },
+    { id: 'mc295', question: 'En la teoría del comercio internacional, el modelo Heckscher-Ohlin sostiene que:', options: ['Los países exportan bienes intensivos en el factor en el que son abundantes','El comercio se da por diferencias tecnológicas exclusivamente','No existe ganancia en el comercio','Los países ricos no comercian con los pobres'], answer: 0 },
+    { id: 'mc296', question: 'El ciclo económico se compone de:', options: ['Fases de expansión y contracción de la actividad económica','Solo periodos de crecimiento','Solo periodos de recesión','Periodos aleatorios sin patrón'], answer: 0 },
+    { id: 'mc297', question: 'El costo marginal social de la contaminación es:', options: ['Igual al costo privado','Mayor que el costo privado porque incluye los daños a terceros','Menor que el costo privado','Irrelevante para la política ambiental'], answer: 1 },
+    { id: 'mc298', question: '¿Cuál de los siguientes se considera un factor determinante de la inversión privada?', options: ['Expectativas sobre la demanda futura','Nivel de vacaciones de los trabajadores','Cantidad de billetes en circulación','Tasa de natalidad'], answer: 0 },
+    { id: 'mc299', question: 'La teoría de la paridad cubierta de intereses (CIP) establece que:', options: ['Los rendimientos de inversiones en diferentes países ajustados por el tipo de cambio forward deben ser iguales','La tasa de interés nominal es igual en todos los países','El tipo de cambio forward no se usa en la inversión','El arbitraje no influye en los mercados financieros'], answer: 0 },
+    { id: 'mc300', question: '¿Cuál es el principal propósito de los tratados bilaterales de inversión?', options: ['Regular la pesca internacional','Brindar protección legal a las inversiones extranjeras y fomentar flujos de capital','Eliminar la competencia de inversiones','Establecer aranceles a las exportaciones'], answer: 1 },
+];
+
+// Funciones auxiliares para manejar la lista de preguntas eliminadas de manera segura
+function getRemovedList() {
+    try {
+        const data = localStorage.getItem('removedQuestions');
+        return data ? JSON.parse(data) : [];
+    } catch (e) {
+        try {
+            const data = sessionStorage.getItem('removedQuestions');
+            return data ? JSON.parse(data) : [];
+        } catch (err) {
+            return [];
+        }
+    }
+}
+
+function saveRemovedList(list) {
+    try {
+        localStorage.setItem('removedQuestions', JSON.stringify(list));
+    } catch (e) {
+        try {
+            sessionStorage.setItem('removedQuestions', JSON.stringify(list));
+        } catch (err) {
+            // no persistence possible
+        }
+    }
+}
+
+// Función para obtener preguntas disponibles excluyendo las eliminadas
+function getAvailableQuestions(allQuestions) {
+    const removed = getRemovedList();
+    return allQuestions.filter(q => !removed.includes(q.id));
+}
+
+// Seleccionar preguntas aleatorias sin repetición
+function selectRandomQuestions(array, number) {
+    const cloned = [...array];
+    const selected = [];
+    for (let i = 0; i < number && cloned.length > 0; i++) {
+        const index = Math.floor(Math.random() * cloned.length);
+        selected.push(cloned.splice(index,1)[0]);
+    }
+    return selected;
+}
+
+let quizQuestions = [];
+let currentQuestionIndex = 0;
+let userAnswers = [];
+let score = 0;
+
+function startQuiz() {
+    // Obtener preguntas no eliminadas
+    const availableTF = getAvailableQuestions(tfQuestions);
+    const availableMC = getAvailableQuestions(mcQuestions);
+    // Seleccionar 10 V/F y 20 MC
+    const selectedTF = selectRandomQuestions(availableTF, 10);
+    const selectedMC = selectRandomQuestions(availableMC, 20);
+    quizQuestions = [...selectedTF.map(q => ({...q, type: 'tf'})), ...selectedMC.map(q => ({...q, type: 'mc'}))];
+    // Mezclar el conjunto total
+    // Aleatorizar el orden de las opciones en las preguntas de selección múltiple para evitar patrones obvios
+    quizQuestions.forEach(q => {
+        if (q.type === 'mc') {
+            // Asociar cada opción con su índice original
+            const arr = q.options.map((opt, idx) => ({ opt: opt, idx: idx }));
+            // Mezclar el arreglo de pares (Fisher-Yates)
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                const temp = arr[i];
+                arr[i] = arr[j];
+                arr[j] = temp;
+            }
+            // Actualizar las opciones con el nuevo orden
+            q.options = arr.map(item => item.opt);
+            // Encontrar la nueva posición de la respuesta correcta
+            q.answer = arr.findIndex(item => item.idx === q.answer);
+        }
+    });
+
+    // Mezclar el conjunto total de preguntas
+    quizQuestions = selectRandomQuestions(quizQuestions, quizQuestions.length);
+    currentQuestionIndex = 0;
+    userAnswers = [];
+    score = 0;
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('retryBtn').style.display = 'none';
+    // Build navigation buttons for each question
+    const navDiv = document.getElementById('questionNav');
+    navDiv.innerHTML = '';
+    navButtons = [];
+    quizQuestions.forEach((q, idx) => {
+        const btn = document.createElement('button');
+        btn.textContent = idx + 1;
+        btn.addEventListener('click', () => gotoQuestion(idx));
+        navDiv.appendChild(btn);
+        navButtons.push(btn);
+    });
+    navDiv.style.display = 'flex';
+    document.getElementById('navigation').style.display = 'block';
+    showQuestion();
+}
+
+function showQuestion() {
+    const quizDiv = document.getElementById('quiz');
+    quizDiv.innerHTML = '';
+    if (currentQuestionIndex < quizQuestions.length) {
+        const q = quizQuestions[currentQuestionIndex];
+        const questionEl = document.createElement('div');
+        questionEl.className = 'question';
+        questionEl.textContent = `Pregunta ${currentQuestionIndex + 1} de ${quizQuestions.length}: ${q.question}`;
+        quizDiv.appendChild(questionEl);
+        const optionsEl = document.createElement('div');
+        optionsEl.className = 'options';
+        if (q.type === 'tf') {
+            // Verdadero/Falso como botones de radio
+            ['Verdadero','Falso'].forEach((label, idx) => {
+                const input = document.createElement('input');
+                input.type = 'radio';
+                input.name = 'option';
+                input.id = `opt${idx}`;
+                input.value = idx === 0; // true for Verdadero, false for Falso
+                const lbl = document.createElement('label');
+                lbl.htmlFor = `opt${idx}`;
+                lbl.textContent = label;
+                optionsEl.appendChild(input);
+                optionsEl.appendChild(lbl);
+                optionsEl.appendChild(document.createElement('br'));
+            });
+        } else {
+            // selección múltiple
+            q.options.forEach((opt, idx) => {
+                const input = document.createElement('input');
+                input.type = 'radio';
+                input.name = 'option';
+                input.id = `opt${idx}`;
+                input.value = idx;
+                const lbl = document.createElement('label');
+                lbl.htmlFor = `opt${idx}`;
+                lbl.textContent = opt;
+                optionsEl.appendChild(input);
+                optionsEl.appendChild(lbl);
+                optionsEl.appendChild(document.createElement('br'));
+            });
+        }
+        quizDiv.appendChild(optionsEl);
+        // If user answered this question previously, preselect the saved answer
+        const saved = userAnswers.find(ua => ua.question.id === q.id);
+        if (saved) {
+            const inputs = document.querySelectorAll('input[name="option"]');
+            inputs.forEach(inp => {
+                if (q.type === 'tf') {
+                    // saved.selected is 'true' or 'false'
+                    if ((inp.value === 'true' && saved.selected === 'true') || (inp.value === 'false' && saved.selected === 'false')) {
+                        inp.checked = true;
+                    }
+                } else {
+                    if (parseInt(inp.value) === parseInt(saved.selected)) {
+                        inp.checked = true;
+                    }
+                }
+            });
+        }
+    }
+    // Ocultar botón de siguiente si no hay más preguntas
+    document.getElementById('nextBtn').disabled = false;
+    document.getElementById('skipBtn').disabled = false;
+    updateNav();
+}
+
+function nextQuestion() {
+    // Obtener la opción seleccionada
+    const selected = document.querySelector('input[name="option"]:checked');
+    if (selected) {
+        // Guardar la respuesta actual (actualiza score y userAnswers)
+        saveCurrentAnswer();
+        // Avanzar a la siguiente pregunta
+        currentQuestionIndex++;
+        if (currentQuestionIndex < quizQuestions.length) {
+            showQuestion();
+        } else {
+            finishQuiz();
+        }
+    } else {
+        alert('Por favor selecciona una respuesta o elimina la pregunta.');
+    }
+}
+
+function skipQuestion() {
+    // Marcar la pregunta como eliminada y eliminar de localStorage
+    const removed = getRemovedList();
+    const currentQ = quizQuestions[currentQuestionIndex];
+    if (!removed.includes(currentQ.id)) {
+        removed.push(currentQ.id);
+        saveRemovedList(removed);
+    }
+    // Eliminar la pregunta actual sin afectarla en el resultado y pasar a la siguiente
+    currentQuestionIndex++;
+    if (currentQuestionIndex < quizQuestions.length) {
+        showQuestion();
+    } else {
+        finishQuiz();
+    }
+}
+
+function finishQuiz() {
+    document.getElementById('quiz').innerHTML = '';
+    // Ocultar navegación y barra de preguntas
+    document.getElementById('navigation').style.display = 'none';
+    document.getElementById('questionNav').style.display = 'none';
+    const resultsDiv = document.getElementById('results');
+    resultsDiv.style.display = 'block';
+    const total = userAnswers.length;
+    // Calcular la nota en escala 1-7 con exigencia del 60%
+    let nota = 1.0;
+    if (total > 0) {
+        const ratio = score / total;
+        if (ratio < 0.6) {
+            nota = 1 + (ratio / 0.6) * (4 - 1);
+        } else {
+            nota = 4 + ((ratio - 0.6) / 0.4) * (7 - 4);
+        }
+    }
+    nota = nota.toFixed(1);
+    let resultHtml = `<h2>Resultados</h2>`;
+    resultHtml += `<p>Respuestas correctas: ${score} de ${total}</p>`;
+    resultHtml += `<p>Nota (escala 1-7, exigencia 60%): ${nota}</p>`;
+    // Mostrar un resumen de todas las respuestas, indicando si fueron correctas o incorrectas
+    if (userAnswers.length > 0) {
+        resultHtml += `<div class="wrong-list"><strong>Resumen de todas las respuestas:</strong>`;
+        userAnswers.forEach(item => {
+            const correctResp = item.question.type === 'tf' ? (item.question.answer ? 'Verdadero' : 'Falso') : item.question.options[item.question.answer];
+            let selectedResp;
+            if (item.question.type === 'tf') {
+                selectedResp = (item.selected === 'true' ? 'Verdadero' : 'Falso');
+            } else {
+                selectedResp = item.question.options[parseInt(item.selected)];
+            }
+            const cssClass = item.correct ? 'correct-answer' : 'incorrect-answer';
+            resultHtml += `<p class="${cssClass}">• ${item.question.question}<br>Tu respuesta: ${selectedResp}<br>Respuesta correcta: ${correctResp}</p>`;
+        });
+        resultHtml += `</div>`;
+    }
+    resultsDiv.innerHTML = resultHtml;
+    document.getElementById('retryBtn').style.display = 'inline-block';
+}
+
+// Guardar o actualizar la respuesta actual del usuario
+function saveCurrentAnswer() {
+    const selected = document.querySelector('input[name="option"]:checked');
+    if (!selected) return;
+    const currentQ = quizQuestions[currentQuestionIndex];
+    let correct;
+    if (currentQ.type === 'tf') {
+        correct = (selected.value === 'true' && currentQ.answer === true) || (selected.value === 'false' && currentQ.answer === false);
+    } else {
+        correct = parseInt(selected.value) === currentQ.answer;
+    }
+    // Encontrar si ya existe un registro de esta pregunta
+    const idx = userAnswers.findIndex(ua => ua.question.id === currentQ.id);
+    if (idx >= 0) {
+        // Ajustar la puntuación si cambia de correcta a incorrecta o viceversa
+        if (userAnswers[idx].correct && !correct) {
+            score--;
+        } else if (!userAnswers[idx].correct && correct) {
+            score++;
+        }
+        userAnswers[idx] = { question: currentQ, correct: correct, selected: selected.value };
+    } else {
+        userAnswers.push({ question: currentQ, correct: correct, selected: selected.value });
+        if (correct) score++;
+    }
+}
+
+// Actualizar la barra de navegación para reflejar el estado de cada pregunta
+function updateNav() {
+    navButtons.forEach((btn, idx) => {
+        btn.classList.remove('current', 'answered', 'removed');
+        if (idx === currentQuestionIndex) {
+            btn.classList.add('current');
+        }
+        const q = quizQuestions[idx];
+        // Verificar si está eliminada
+        if (getRemovedList().includes(q.id)) {
+            btn.classList.add('removed');
+        } else {
+            // Verificar si está contestada
+            if (userAnswers.find(ua => ua.question.id === q.id)) {
+                btn.classList.add('answered');
+            }
+        }
+    });
+}
+
+// Navegar a una pregunta específica desde la barra de navegación
+function gotoQuestion(index) {
+    // Guardar la respuesta actual antes de cambiar de pregunta
+    saveCurrentAnswer();
+    currentQuestionIndex = index;
+    showQuestion();
+}
+
+// Variable global para almacenar los botones de navegación
+var navButtons = [];
+
+document.getElementById('nextBtn').addEventListener('click', nextQuestion);
+document.getElementById('skipBtn').addEventListener('click', skipQuestion);
+document.getElementById('retryBtn').addEventListener('click', startQuiz);
+
+// Iniciar el quiz automáticamente cuando la página se carga
+startQuiz();
+</script>
+</body>
+</html>
